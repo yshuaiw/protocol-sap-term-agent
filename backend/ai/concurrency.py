@@ -8,7 +8,14 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from .response_errors import ModelError
-from ..operations import Cancelled, check
+from ..operations import CURRENT, Cancelled, check
+
+
+def publish_units(client, label, counts):
+    """Replace the active operation's live progress with this stage's unit counts (run-wide HTTP attempts)."""
+    op = CURRENT.get()
+    if op:
+        op.progress = {'units_label': label, **counts, 'http_attempts': client.http_attempts}
 
 
 def with_retries(client, work):
@@ -24,29 +31,34 @@ def with_retries(client, work):
                 raise
 
 
-def run_units(client, items, work, progress=None, isolate=True, retry=True):
+def run_units(client, items, work, progress=None, isolate=True, retry=True, label=None):
     """Return [(result, error_message_or_None)] in input order.
 
     With isolate=True a non-fatal ModelError (after retries) marks only that unit as failed. Cancellation,
     fatal errors (credentials, quota, attempt budget) and unexpected exceptions stop scheduling new units
     and propagate once in-flight units finish. If every unit failed, the first failure propagates.
-    retry=False leaves retries to an enclosing with_retries (avoids multiplying attempts)."""
+    retry=False leaves retries to an enclosing with_retries (avoids multiplying attempts).
+    label publishes live unit counts to the active operation; linking's inner calls omit it."""
     items = list(items)
     outcomes = [None] * len(items)
     stop, lock, failures = threading.Event(), threading.Lock(), []
+    counts = {'units_total': len(items), 'units_completed': 0, 'units_failed': 0, 'cache_hits': 0}
+    if label:
+        publish_units(client, label, counts)
 
     def task(index):
         if stop.is_set():
             return
         try:
             outcome = (with_retries(client, lambda: work(items[index])) if retry else work(items[index]), None)
+            cached = client.last_cached()  # Same worker thread as the unit's final request.
         except ModelError as exc:
             if exc.fatal or not isolate:
                 stop.set()
                 with lock:
                     failures.append(exc)
                 return
-            outcome = (None, exc)
+            outcome, cached = (None, exc), False
         except BaseException as exc:  # Cancelled and programming errors are never isolated.
             stop.set()
             with lock:
@@ -54,6 +66,10 @@ def run_units(client, items, work, progress=None, isolate=True, retry=True):
             return
         with lock:
             outcomes[index] = outcome
+            counts['units_completed' if outcome[1] is None else 'units_failed'] += 1
+            counts['cache_hits'] += int(cached)
+            if label:
+                publish_units(client, label, counts)
             if progress:
                 progress(index, outcome)
 

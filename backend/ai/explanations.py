@@ -110,7 +110,7 @@ def supplement(project, client):
 
     all_complete = True
     try:
-        outcomes = run_units(client, packets, scan)
+        outcomes = run_units(client, packets, scan, label='Explanation packets')
     except ModelError as exc:  # Fatal (credentials/quota/budget) or every packet failed: nothing further is sent.
         all_complete = False
         outcomes = [(None, str(exc))] * len(packets)
@@ -157,7 +157,7 @@ def supplement(project, client):
         return relationship
 
     try:
-        related = run_units(client, reviews, relate) if reviews else []
+        related = run_units(client, reviews, relate, label='Relationship reviews') if reviews else []
     except ModelError as exc:
         all_complete = False
         related = [(None, str(exc))] * len(reviews)

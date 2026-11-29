@@ -84,7 +84,7 @@ def enrich_visual_text(project, folder, client, run):
         run['visual_units_completed'] += 1
 
     try:
-        outcomes = run_units(client, units, work, progress) if units else []
+        outcomes = run_units(client, units, work, progress, label='Visual pages') if units else []
     finally:
         for close in closers:
             close()

@@ -147,7 +147,7 @@ def discover(project, client, run):
         run['chunks_completed'] += 1
 
     found = {}
-    for index, ((result, error), units) in enumerate(zip(run_units(client, chunks, work, progress), chunks)):
+    for index, ((result, error), units) in enumerate(zip(run_units(client, chunks, work, progress, label='Discovery batches'), chunks)):
         if error:
             record_unprocessed(run, 'discovery', index, unit_ranges(units), error)
             continue

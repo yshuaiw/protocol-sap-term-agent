@@ -21,6 +21,7 @@ These are application starting values, not provider capacity, cost or quality cl
 ## Behaviour
 
 - **Concurrency.** Visual pages, discovery batches, the index pages and evidence packets inside one linking group, explanation packets and relationship reviews run in parallel. Results are always applied in source order, so block order, candidates and cache identities match a serial run. Linking groups themselves stay sequential because each group depends on the concepts created by earlier groups.
+- **Live progress.** The Active LLM operations panel shows the current stage's counts: discovery batches, visual pages, explanation packets or relationship reviews completed/total, failures after retries, cache hits, and HTTP attempts for the whole run so far. Linking shows its own candidate and index-page counts. The counts are live only. A cancelled run keeps none of them, and they are not cost estimates.
 - **Failure isolation.** Credential, quota, model-access, offline and attempt-budget errors stop the operation, as does cancellation. Any other failure is retried as configured. If it still fails, the run continues:
   - A failed discovery batch or visual page is listed in the run's `unprocessed` entries with its exact source ranges or page.
   - A failed linking group becomes reviewer-required associations.
