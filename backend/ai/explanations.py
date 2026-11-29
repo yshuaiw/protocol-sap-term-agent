@@ -7,7 +7,8 @@ from pydantic import Field
 
 from .client import ModelError
 from .schemas import Strict
-from .workflow import batches, document_chunks
+from .concurrency import run_units
+from .explanation_sources import source_packets
 from ..operations import check
 
 
@@ -74,48 +75,66 @@ def evidence_current(claim, documents):
 
 
 def supplement(project, client):
-    """Scan every selected text range for each bounded group; preserve partial evidence on ordinary failure."""
-    chunks = list(document_chunks(project['documents'], min(client.settings.chunk_chars, 6000), client.settings.chunk_units))
-    state = {c['id']: {'claims': [], 'issues': [], 'missing_reasons': [], 'scanned': 0} for c in project['concepts']}
+    """Read every range that names each concept (or its linked mentions); preserve partial evidence on failure."""
+    budget = min(max(6000, client.settings.chunk_chars), 40000)
+    packets, unsourced = source_packets(project, budget, client.settings.chunk_units)
+    state = {c['id']: {'claims': [], 'issues': [], 'missing_reasons': [], 'scanned': 0, 'total': 0} for c in project['concepts']}
+    for concepts, _ in packets:
+        for c in concepts:
+            state[c['id']]['total'] += 1
+    for cid in unsourced:
+        state[cid]['missing_reasons'].append('No occurrence of the name or any alias was found in the selected text.')
+
+    def scan(packet):
+        concepts, ranges = packet
+        refs = {f'T{i + 1}': c for i, c in enumerate(concepts)}
+        payload = {'explanation_targets': [{'id': ref, 'name': c['name'], 'aliases': c['aliases']} for ref, c in refs.items()],
+                   'source_ranges': ranges}
+        response = client.complete('explanation_scan', payload, ExplanationScan)
+        ids = [row['concept_id'] for row in response['concepts']]
+        if len(ids) != len(set(ids)) or set(ids) != set(refs):
+            raise ModelError('Explanation scan omitted, duplicated or invented concept references.')
+        rows = []
+        for row in response['concepts']:
+            concept = refs[row['concept_id']]
+            claims, issues = [], []
+            for claim in row['claims']:
+                try:
+                    claims.append(anchored_claim(claim, ranges, project['documents'], [concept['name'], *concept['aliases']]))
+                except ModelError as exc:
+                    issues.append(str(exc))
+            rows.append((concept['id'], claims, issues, row['missing_reason']))
+        if not any(issues for _, _, issues, _ in rows):
+            client.accept()  # A response with any unanchored claim is never cached.
+        return rows
+
     all_complete = True
     try:
-        for group in batches(project['concepts'], 6):
-            refs = {f'T{i + 1}': c for i, c in enumerate(group)}
-            for units in chunks:
-                check()
-                payload = {'explanation_targets': [{'id': ref, 'name': c['name'], 'aliases': c['aliases']} for ref, c in refs.items()],
-                           'source_ranges': [{k: unit[k] for k in ('block_id', 'role', 'region', 'start', 'end', 'text')} for unit in units]}
-                response = client.complete('explanation_scan', payload, ExplanationScan)
-                ids = [row['concept_id'] for row in response['concepts']]
-                if len(ids) != len(set(ids)) or set(ids) != set(refs):
-                    raise ModelError('Explanation scan omitted, duplicated or invented concept references.')
-                valid_response = True
-                for row in response['concepts']:
-                    concept = refs[row['concept_id']]
-                    target = state[concept['id']]
-                    target['scanned'] += 1
-                    if not row['claims'] and row['missing_reason'] not in target['missing_reasons']:
-                        target['missing_reasons'].append(row['missing_reason'])
-                    for claim in row['claims']:
-                        try:
-                            validated = anchored_claim(claim, units, project['documents'], [concept['name'], *concept['aliases']])
-                            if validated['id'] not in {c['id'] for c in target['claims']}:
-                                target['claims'].append(validated)
-                        except ModelError as exc:
-                            valid_response = False
-                            target['issues'].append(str(exc))
-                if valid_response:
-                    client.accept()
-    except ModelError as exc:
+        outcomes = run_units(client, packets, scan)
+    except ModelError as exc:  # Fatal (credentials/quota/budget) or every packet failed: nothing further is sent.
         all_complete = False
-        for target in state.values():
-            if target['scanned'] < len(chunks):
-                target['issues'].append(str(exc))
+        outcomes = [(None, str(exc))] * len(packets)
+    for (rows, error), (concepts, _) in zip(outcomes, packets):
+        if error:
+            all_complete = False
+            for c in concepts:
+                state[c['id']]['issues'].append(error)
+            continue
+        for cid, claims, issues, missing in rows:
+            target = state[cid]
+            target['scanned'] += 1
+            target['issues'].extend(issues)
+            if not claims and missing not in target['missing_reasons']:
+                target['missing_reasons'].append(missing)
+            for claim in claims:
+                if claim['id'] not in {c['id'] for c in target['claims']}:
+                    target['claims'].append(claim)
+
+    reviews = []
     for concept in project['concepts']:
         check()
         result = state[concept['id']]
-        result['total'] = len(chunks)
-        complete = result['scanned'] == len(chunks) and not result['issues'] and bool(chunks)
+        complete = result['scanned'] == result['total'] and not result['issues']
         if not complete:
             for old in concept.get('explanation', {}).get('claims', []):
                 if evidence_current(old, project['documents']) and old['id'] not in {c['id'] for c in result['claims']}:
@@ -124,27 +143,42 @@ def supplement(project, client):
         result['reason'] = 'Model suggestions require assertion-by-assertion human evidence review.'
         if len(result['claims']) > 1:
             payload = {'concept': concept['name'], 'claims': result['claims']}
-            if not all_complete:
+            if not complete:
                 result['issues'].append('Relationship review not attempted after an incomplete evidence scan; claims retained separately.')
-                complete = False
             elif len(json.dumps(payload, ensure_ascii=False)) > 50000:
                 result['issues'].append('Too much sourced evidence for one relationship review; claims retained separately.')
-                complete = False
             else:
-                try:
-                    relationship = client.complete('explanation_relation', payload, Relationship)
-                    result.update(relationship)
-                    client.accept()
-                except ModelError as exc:
-                    result['issues'].append(str(exc))
-                    complete = False
-                    all_complete = False
+                reviews.append((concept, payload))
+        result['complete'] = complete
+
+    def relate(item):
+        relationship = client.complete('explanation_relation', item[1], Relationship)
+        client.accept()
+        return relationship
+
+    try:
+        related = run_units(client, reviews, relate) if reviews else []
+    except ModelError as exc:
+        all_complete = False
+        related = [(None, str(exc))] * len(reviews)
+    for (concept, _), (relationship, error) in zip(reviews, related):
+        result = state[concept['id']]
+        if error:
+            result['issues'].append(error)
+            result['complete'] = False
+            all_complete = False
+        else:
+            result.update(relationship)
+
+    for concept in project['concepts']:
+        result = state[concept['id']]
+        complete = result.pop('complete')
         result['status'] = ('conflict' if result['relationship'] == 'conflict' else
                             'needs_review' if result['claims'] else 'not_found') if complete else 'partial'
-        if not chunks:
-            result['issues'].append('No readable selected text ranges; no explanation could be sourced.')
         concept['explanation'] = result
     counts = {key: sum(c['explanation']['status'] == key for c in project['concepts'])
               for key in ('needs_review', 'conflict', 'not_found', 'partial')}
     return {'status': 'completed' if all_complete and not counts['partial'] else 'partial', 'counts': counts,
-            'notice': 'Exact quotations prove source location only. Explanation meaning, synthesis and conflicts require human review.'}
+            'requests_planned': len(packets), 'unsourced_concepts': len(unsourced),
+            'notice': 'Explanations read every selected range that names a concept or alias (plus neighbours of short blocks). '
+                      'Exact quotations prove source location only. Meaning, synthesis and conflicts require human review.'}
