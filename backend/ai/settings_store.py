@@ -48,7 +48,7 @@ def update_local(root, selection=None, credential=None, rate_limit=None, run_lim
                     not valid_model(rate_limit['model']) or
                     (rate_limit['rpm'] is not None and not valid_rpm(rate_limit['rpm'])) or
                     (rate_limit.get('tpm') is not None and not valid_tpm(rate_limit['tpm']))):
-                raise ValueError('Choose a valid provider/model, an integer RPM from 1 to 1000 and an optional integer TPM from 1,000 to 100,000,000; contents withheld.')
+                raise ValueError('Choose a valid provider/model, an integer RPM from 1 to 100,000 and an optional integer TPM from 1,000 to 100,000,000; contents withheld.')
             for store, field in ((profiles, 'rpm'), (token_profiles, 'tpm')):
                 if field not in rate_limit:
                     continue

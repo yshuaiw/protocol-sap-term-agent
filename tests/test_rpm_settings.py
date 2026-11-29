@@ -30,7 +30,7 @@ def test_profiles_persist_per_provider_model_without_changing_selection_or_key(t
     assert Settings.load(tmp_path).api_key == 'fixture-private-key'
 
 
-@pytest.mark.parametrize('rpm', [0, -1, 2.5, True, '15', 1001, [], {}])
+@pytest.mark.parametrize('rpm', [0, -1, 2.5, True, '15', 100001, [], {}])
 def test_invalid_rpm_save_keeps_previous_configuration(tmp_path, rpm):
     update_local(tmp_path, selection=selection())
     original = (tmp_path / SETTINGS_FILE).read_bytes()

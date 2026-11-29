@@ -22,7 +22,7 @@ class RequestLimiter:
         tokens is the caller's conservative estimate (input plus reserved output). A single request larger
         than the TPM cap is admitted only into an empty token window rather than waiting forever."""
         if not valid_rpm(rpm):
-            raise ValueError('RPM must be an integer from 1 to 1000.')
+            raise ValueError('RPM must be an integer from 1 to 100,000.')
         if tpm is not None and not valid_tpm(tpm):
             raise ValueError('TPM must be an integer from 1,000 to 100,000,000.')
         started = self.clock()

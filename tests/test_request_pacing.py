@@ -105,7 +105,7 @@ def test_concurrent_operations_share_admission_without_blocking_other_models():
     assert all(sum(a <= b < a + .06 for b in starts) <= 2 for a in starts)
 
 
-@pytest.mark.parametrize('rpm', [0, -1, 1.5, True, 1001])
+@pytest.mark.parametrize('rpm', [0, -1, 1.5, True, 100001])
 def test_invalid_limit_is_refused_before_sending(rpm):
     gate = RequestLimiter()
     with pytest.raises(ValueError, match='RPM'):

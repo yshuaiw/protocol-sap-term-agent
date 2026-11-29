@@ -9,7 +9,7 @@ export function RateLimitSettings({config, busy, onSave}) {
   const [tpm,setTpm]=useState(savedTpm ?? '');
   useEffect(()=>{setRpm(saved ?? starter);setTpm(savedTpm ?? '');},[provider,model,saved,starter,savedTpm]);
   const tpmValid=tpm==='' || (Number.isInteger(Number(tpm)) && Number(tpm)>=1000 && Number(tpm)<=100000000);
-  const valid=Number.isInteger(Number(rpm)) && Number(rpm)>=1 && Number(rpm)<=1000 && tpmValid && model.trim();
+  const valid=Number.isInteger(Number(rpm)) && Number(rpm)>=1 && Number(rpm)<=100000 && tpmValid && model.trim();
   function choose(providerId, modelId) {setProvider(providerId);setModel(modelId);}
   return <form className="settings-section rate-limits" onSubmit={e=>{e.preventDefault();if(valid)onSave({provider,model:model.trim(),rpm:Number(rpm),tpm:tpm===''?null:Number(tpm)});}}>
     <h2>Request rate limits</h2>
@@ -22,7 +22,7 @@ export function RateLimitSettings({config, busy, onSave}) {
     <fieldset className="rate-fields" disabled={busy}>
       <label>Rate limit provider<select aria-label="Rate limit provider" value={provider} onChange={e=>choose(e.target.value,config.providers[e.target.value].model)}>{Object.entries(config.providers).map(([id,p])=><option key={id} value={id}>{p.name}</option>)}</select></label>
       <label>Rate limit model<input required value={model} maxLength={150} onChange={e=>setModel(e.target.value)}/></label>
-      <label>Requests per minute (RPM)<input type="number" required min="1" max="1000" step="1" value={rpm} onChange={e=>setRpm(e.target.value)}/></label>
+      <label>Requests per minute (RPM)<input type="number" required min="1" max="100000" step="1" value={rpm} onChange={e=>setRpm(e.target.value)}/></label>
       <label>Tokens per minute (TPM, optional)<input type="number" min="1000" max="100000000" step="1" placeholder="No app token cap" value={tpm} onChange={e=>setTpm(e.target.value)}/></label>
     </fieldset>
     <p className="muted">{saved === undefined ? `App starting cap: ${starter} RPM; no model override saved.` : `Saved model cap: ${saved} RPM.`} Starting caps are not verified account quotas. At this cap, requests start about every {valid ? (60/Number(rpm)).toFixed(1) : '—'} seconds or slower.</p>

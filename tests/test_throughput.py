@@ -224,3 +224,14 @@ def test_throughput_and_tpm_settings_persist_and_validate(tmp_path, monkeypatch)
     app.put('/api/ai/rate-limits', json={'provider': 'openai', 'model': 'm', 'rpm': 900, 'tpm': None})
     assert Settings.load(tmp_path).request_tpm('openai', 'm') is None
     assert app.put('/api/ai/throughput', json={'concurrency': 2}, headers={'origin': 'https://evil.example'}).status_code == 403
+
+
+def test_paid_account_rpm_above_one_thousand_is_accepted(tmp_path):
+    update_local(tmp_path, selection=selection())
+    for rpm in (4000, 100000):
+        update_local(tmp_path, rate_limit={'provider': 'openai', 'model': 'gpt-6.1-terra', 'rpm': rpm})
+        assert Settings.load(tmp_path).request_rpm('openai', 'gpt-6.1-terra') == rpm
+    clock = Clock()
+    gate = RequestLimiter(clock=lambda: clock.now, sleep=clock.sleep)
+    assert gate.acquire('openai', 'gpt-6.1-terra', 4000) == 0
+    assert gate.acquire('openai', 'gpt-6.1-terra', 4000) < .1  # 15 ms spacing plus the safety margin.
