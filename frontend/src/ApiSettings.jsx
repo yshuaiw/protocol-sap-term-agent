@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {api} from './api';
 import {RateLimitSettings} from './RateLimitSettings';
 import {RunBudgetSettings} from './RunBudgetSettings';
+import {ThroughputSettings} from './ThroughputSettings';
 
 const selected = c => Object.fromEntries(['provider', 'model', 'vision_provider', 'vision_model', 'pdf_mode'].map(k => [k, c[k]]));
 
@@ -46,13 +47,15 @@ export function ApiSettings({onClose}) {
         </select></label>
         {draft.pdf_mode === 'native' && <p className="callout">The original PDF is sent once per selected page, with that page as the transcription target. Other pages in the original file are also sent. Limit: 15 MiB per original. This can use substantially more tokens. Model page attribution remains unverified.</p>}
         <p className="muted">Model IDs are editable examples, not verified availability or prices. Confirm model capabilities and account access with your provider. Text-only mode reports image coverage gaps. DOCX is read locally; embedded images use the visual provider.</p>
-        <p>Failures stop the operation. Switch providers here and start a new operation manually. Cross-provider resume is not supported.</p>
+        <p>Credential, quota, model-access and budget errors stop the operation. Other failed batches are retried as configured below, then listed as unprocessed; rerunning retries only those (accepted batches are cached). Switch providers here and start a new operation manually. Cross-provider resume is not supported.</p>
         <button className="primary" disabled={busy}>Save task settings</button>
       </form>
       {config.rate_defaults ? <RateLimitSettings config={config} busy={busy} onSave={value=>change(()=>api('/ai/rate-limits','PUT',value),'Model RPM limit saved. It applies to the next operation; recent usage is retained.')}/> :
         <section className="settings-section"><h2>Request rate limits</h2><p role="status">Restart the backend and refresh this page to load configurable RPM limits.</p></section>}
       {config.run_limit_defaults ? <RunBudgetSettings config={config} busy={busy} onSave={value=>change(()=>api('/ai/run-limits','PUT',value),'Run budgets saved. They apply to the next operation; compatible caches are retained.')}/> :
         <section className="settings-section"><h2>Run budgets</h2><p role="status">Restart the backend and refresh this page to load configurable run budgets.</p></section>}
+      {config.throughput_defaults ? <ThroughputSettings config={config} busy={busy} onSave={value=>change(()=>api('/ai/throughput','PUT',value),'Throughput settings saved. They apply to the next operation.')}/> :
+        <section className="settings-section"><h2>Throughput</h2><p role="status">Restart the backend and refresh this page to load throughput settings.</p></section>}
       <section className="settings-section"><h2>Local credentials</h2>
         <p>Keys are stored in a plain-text local configuration file. They are excluded from Git, project bundles and history. Saved keys are never shown here.</p>
         <form onSubmit={e=>{e.preventDefault();change(()=>api(`/ai/credentials/${credentialProvider}`, 'PUT', {key}), 'Key saved locally. Credentials and model access have not been tested.');}}>

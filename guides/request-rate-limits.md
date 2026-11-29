@@ -18,7 +18,7 @@ Run one backend process per workspace/data store. The gate is in memory: restart
 
 ## Limits and verification
 
-RPM pacing does not enforce TPM, daily quotas, provider-wide shared pools, capacity or usage by other applications. It does not fix network/read timeouts or the current native-PDF strategy that sends the whole original for each target page. Providers may still return429; lower the appropriate model cap or check the separate quota before manually retrying.
+An optional per-model TPM cap uses a rolling 60-second token window with conservative reservations; see [throughput](throughput.md). Neither cap enforces daily quotas, provider-wide shared pools, capacity or usage by other applications. It does not fix network/read timeouts or the current native-PDF strategy that sends the whole original for each target page. Providers may still return429; lower the appropriate model cap or check the separate quota before manually retrying.
 
 Offline contracts verify settings persistence/privacy, operation snapshots, concurrent admission, shared text/visual buckets, retries, cooldowns, cache bypass and independent models. The settings browser workflow verifies real local save/reload/reset behavior, task/key preservation and desktop/mobile layout using an isolated fixture. Scripted provider bodies are not live model evidence.
 
