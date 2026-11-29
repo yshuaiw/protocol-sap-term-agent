@@ -162,6 +162,12 @@ def test_client_reserves_estimated_tokens_and_records_tpm():
     c.complete('discovery', {'chunks': [1]}, Extraction)
     assert c.records[0]['tpm_limit'] == 6000 and c.records[0]['estimated_tokens'] > 4000
     assert c.records[1]['rate_wait_seconds'] >= 59
+    groq = ModelClient(Settings(api_key='k', max_output_tokens=4000, rate_limits={'groq': {'openai/gpt-oss-20b': 1000}},
+                                token_limits={'groq': {'openai/gpt-oss-20b': 6000}}),
+                       transport=httpx.MockTransport(lambda r: reply({'mentions': []})), limiter=gate)
+    groq.complete('discovery', {'chunks': []}, Extraction)
+    groq.complete('discovery', {'chunks': [1]}, Extraction)
+    assert groq.records[0]['estimated_tokens'] < 4000 and groq.records[1]['rate_wait_seconds'] < 1  # Only RPM spacing.
 
 
 def test_reasoning_effort_per_stage_cache_identity_and_recovery(tmp_path):

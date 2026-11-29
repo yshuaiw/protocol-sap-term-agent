@@ -120,8 +120,10 @@ class ModelClient:
         request_attempts = 0
         rate_waited_seconds = 0
         rpm, tpm = settings.request_rpm(provider, model), settings.request_tpm(provider, model)
-        # Conservative estimate: ~3 characters per token for text/JSON, media by encoded size, plus reserved output.
-        estimate = (len(prompt) + len(text) + sum(len(u) for u in images or []) + len(pdf or '')) // 3 + output_tokens
+        # ~3 characters per token for text/JSON, media by encoded size. OpenAI counts the requested output maximum
+        # toward TPM; elsewhere reserve a modest output share and raise it to reported usage after the response.
+        reserved_output = output_tokens if provider == 'openai' else min(output_tokens, 1024)
+        estimate = (len(prompt) + len(text) + sum(len(u) for u in images or []) + len(pdf or '')) // 3 + reserved_output
         ticket = {}
         rejected_outputs = []
         with httpx.Client(base_url=PROVIDERS[provider]['base'], timeout=90, trust_env=False,

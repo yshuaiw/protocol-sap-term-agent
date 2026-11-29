@@ -16,7 +16,7 @@ Long Protocol/SAP pairs used to run one model request at a time. Every failed ba
 
 These are application starting values, not provider capacity, cost or quality claims. Environment variables `TERM_AGENT_<SETTING>` (for example `TERM_AGENT_CHUNK_UNITS`) are used only until a value is saved in the UI.
 
-**Request rate limits** now take an optional **TPM** next to RPM, per provider and model. Each attempt reserves its estimated input (about 3 characters per token, media included) plus its full output budget. After the response, the reservation is raised to the reported usage, never lowered, because some providers count reserved output. A single request larger than the cap waits for an empty window instead of blocking forever. Daily quotas and other applications are not controlled.
+**Request rate limits** now take an optional **TPM** next to RPM, per provider and model. Each attempt reserves its estimated input (about 3 characters per token, media included) plus an output share. For OpenAI, which counts the requested maximum output toward TPM, the share is the full output budget; for other providers it is up to 1,024 tokens. After the response, the reservation is raised to the reported usage, never lowered. A single request larger than the cap waits for an empty window instead of blocking forever. Daily quotas and other applications are not controlled.
 
 ## Behaviour
 
