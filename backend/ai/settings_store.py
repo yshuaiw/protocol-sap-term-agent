@@ -28,27 +28,37 @@ def valid_model(model):
     return isinstance(model, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_./:-]{0,149}', model) and '..' not in model
 
 
-def update_local(root, selection=None, credential=None, rate_limit=None, run_limits=None):
+def update_local(root, selection=None, credential=None, rate_limit=None, run_limits=None, throughput=None):
     """Null credential disables legacy fallback without modifying API.txt or the environment."""
     with CONFIG_LOCK:
         value = read_local(root)
-        from .rate_policy import validate_profiles, valid_rpm
+        from .rate_policy import validate_profiles, validate_token_profiles, valid_rpm, valid_tpm
         profiles = validate_profiles(value.get('rate_limits', {}))
+        token_profiles = validate_token_profiles(value.get('token_limits', {}))
+        if throughput is not None:
+            from .throughput_policy import validate_throughput
+            value['throughput'] = validate_throughput(throughput)
         if run_limits is not None:
             from .run_policy import validate_limits
             value['run_limits'] = validate_limits(run_limits)
         if rate_limit is not None:
-            if (not isinstance(rate_limit, dict) or set(rate_limit) != {'provider', 'model', 'rpm'} or
+            # tpm is optional for older clients; null removes the application token cap.
+            if (not isinstance(rate_limit, dict) or not {'provider', 'model', 'rpm'} <= set(rate_limit) <= {'provider', 'model', 'rpm', 'tpm'} or
                     not isinstance(rate_limit['provider'], str) or rate_limit['provider'] not in PROVIDERS or
                     not valid_model(rate_limit['model']) or
-                    (rate_limit['rpm'] is not None and not valid_rpm(rate_limit['rpm']))):
-                raise ValueError('Choose a valid provider/model and an integer RPM from 1 to 1000; contents withheld.')
-            models = profiles.setdefault(rate_limit['provider'], {})
-            if rate_limit['rpm'] is None:
-                models.pop(rate_limit['model'], None)
-            else:
-                models[rate_limit['model']] = rate_limit['rpm']
+                    (rate_limit['rpm'] is not None and not valid_rpm(rate_limit['rpm'])) or
+                    (rate_limit.get('tpm') is not None and not valid_tpm(rate_limit['tpm']))):
+                raise ValueError('Choose a valid provider/model, an integer RPM from 1 to 1000 and an optional integer TPM from 1,000 to 100,000,000; contents withheld.')
+            for store, field in ((profiles, 'rpm'), (token_profiles, 'tpm')):
+                if field not in rate_limit:
+                    continue
+                models = store.setdefault(rate_limit['provider'], {})
+                if rate_limit[field] is None:
+                    models.pop(rate_limit['model'], None)
+                else:
+                    models[rate_limit['model']] = rate_limit[field]
             value['rate_limits'] = validate_profiles(profiles)
+            value['token_limits'] = validate_token_profiles(token_profiles)
         if selection is not None:
             expected = {'provider', 'model', 'vision_provider', 'vision_model', 'pdf_mode'}
             if set(selection) != expected or any(not isinstance(selection[p], str) or selection[p] not in PROVIDERS
@@ -76,7 +86,7 @@ def update_local(root, selection=None, credential=None, rate_limit=None, run_lim
         from .config import credentials, local_options
         effective, _ = credentials(local_options(root), value, root)
         secrets = [k for k in effective.values() if k]
-        if any(k in str(value['selection']) + str(profiles) for k in secrets):
+        if any(k in str(value['selection']) + str(profiles) + str(token_profiles) for k in secrets):
             raise ValueError('Credentials cannot be used as model IDs.')
         path = Path(root) / SETTINGS_FILE
         temp = path.with_suffix('.json.tmp')

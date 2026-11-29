@@ -1,10 +1,12 @@
 import base64
 import hashlib
 import io
+import threading
 
 import pdfplumber
 
 from .client import ModelError
+from .concurrency import run_units
 from .providers import PROVIDERS
 from .schemas import VisionResult
 from ..docx_input import read_package
@@ -14,11 +16,29 @@ def media_url(raw, mime):
     return 'data:' + mime + ';base64,' + base64.b64encode(raw).decode()
 
 
+def page_renderer(source):
+    """Render on demand; pdfplumber objects are not thread-safe, so rendering is serialized."""
+    lock, state = threading.Lock(), {}
+    def render(number):
+        with lock:
+            if 'pdf' not in state:
+                state['pdf'] = pdfplumber.open(source)
+            picture = state['pdf'].pages[number - 1].to_image(resolution=120).original
+            buffer = io.BytesIO()
+            picture.convert('RGB').save(buffer, format='PNG')
+            return buffer.getvalue()
+    def close():
+        if 'pdf' in state:
+            state.pop('pdf').close()
+    return render, close
+
+
 def enrich_visual_text(project, folder, client, run):
     run['visual_units_completed'] = 0
     run['coverage_gaps'] = []
     if client.settings.pdf_mode == 'native' and not PROVIDERS[client.settings.vision_provider]['native_pdf']:
-        raise ModelError('Selected visual provider does not support native PDF. Change API settings; no fallback was used.')
+        raise ModelError('Selected visual provider does not support native PDF. Change API settings; no fallback was used.', fatal=True)
+    units, closers = [], []
     for doc in project['documents']:
         # Regeneration always starts from native source text rather than stacking OCR duplicates.
         doc['blocks'] = [b for b in doc['blocks'] if b.get('evidence_kind') != 'visual_transcription']
@@ -32,19 +52,15 @@ def enrich_visual_text(project, folder, client, run):
                 # Original bytes, one selected page target at a time; never convert through Word.
                 # Explicitly bounded: a large native request must be changed by the reviewer.
                 if source.stat().st_size > 15 * 1024 * 1024:
-                    raise ModelError('Original PDF exceeds the native-route 15 MiB limit. Select page-image mode explicitly.')
+                    raise ModelError('Original PDF exceeds the native-route 15 MiB limit. Select page-image mode explicitly.', fatal=True)
                 raw = source.read_bytes()
                 for page in doc['pages']:
-                    native = '\n'.join(b['text'] for b in doc['blocks'] if b['page'] == page['page'])
-                    add_segments(doc, str(page['page']), page['page'], raw, 'application/pdf', native, client, run, editable=True)
+                    units.append((doc, str(page['page']), page['page'], lambda raw=raw: raw, 'application/pdf', True))
                 continue
-            with pdfplumber.open(source) as pdf:
-                for page in doc['pages']:
-                    picture = pdf.pages[page['page'] - 1].to_image(resolution=120).original
-                    buffer = io.BytesIO()
-                    picture.convert('RGB').save(buffer, format='PNG')
-                    native = '\n'.join(b['text'] for b in doc['blocks'] if b['page'] == page['page'])
-                    add_segments(doc, str(page['page']), page['page'], buffer.getvalue(), 'image/png', native, client, run, editable=True)
+            render, close = page_renderer(source)
+            closers.append(close)
+            for page in doc['pages']:
+                units.append((doc, str(page['page']), page['page'], lambda n=page['page'], r=render: r(n), 'image/png', True))
         else:
             package = read_package((folder / 'inputs' / doc['source']).read_bytes())
             for name, raw in package.items():
@@ -54,13 +70,36 @@ def enrich_visual_text(project, folder, client, run):
                 if client.settings.pdf_mode == 'text' or not mime:
                     run['coverage_gaps'].append(f"{doc['role']}: embedded {name} was retained but not visually interpreted.")
                     continue
-                add_segments(doc, name, 1, raw, mime, '', client, run, editable=False)
+                units.append((doc, name, 1, lambda raw=raw: raw, mime, False))
             for warning in doc['warnings']:
                 if 'Embedded charts/objects' in warning or 'Equations or alternate-content' in warning:
                     run['coverage_gaps'].append(f"{doc['role']}: {warning}")
 
+    def work(unit):
+        doc, label, page, raw, mime, _ = unit
+        native = '\n'.join(b['text'] for b in doc['blocks'] if b['page'] == page) if doc.get('format', 'pdf') == 'pdf' else ''
+        return transcribe(doc, label, page, raw(), mime, native, client)
 
-def add_segments(doc, label, page, raw, mime, native, client, run, editable):
+    def progress(index, outcome):
+        run['visual_units_completed'] += 1
+
+    try:
+        outcomes = run_units(client, units, work, progress) if units else []
+    finally:
+        for close in closers:
+            close()
+    # Apply in source order so block order, chunking and later cache identities stay deterministic.
+    for index, ((response, error), unit) in enumerate(zip(outcomes, units)):
+        doc, label, page, _, _, editable = unit
+        if error:
+            run.setdefault('unprocessed', []).append({'stage': 'vision', 'batch': index, 'role': doc['role'],
+                                                      'source_unit': label, 'error': error[:600]})
+            run['coverage_gaps'].append(f"{doc['role']} {label}: visual transcription failed after retries; page image text not interpreted.")
+            continue
+        add_segments(doc, label, page, response, run, editable)
+
+
+def transcribe(doc, label, page, raw, mime, native, client):
     url = media_url(raw, mime)
     payload = {'role': doc['role'], 'source_unit': label, 'native_text': native}
     if mime == 'application/pdf':
@@ -69,7 +108,11 @@ def add_segments(doc, label, page, raw, mime, native, client, run, editable):
     else:
         response = client.complete('vision', payload, VisionResult, images=[url])
     client.accept()
-    run['visual_units_completed'] += 1
+    return {**response, '_native': native}
+
+
+def add_segments(doc, label, page, response, run, editable):
+    native = response['_native']
     for limit in response['limitations']:
         run['coverage_gaps'].append(f"{doc['role']} {label}: {limit}")
     for i, segment in enumerate(response['segments']):

@@ -63,3 +63,10 @@ async def save_run_limits(request: Request):
     local_mutation(request)
     update_local(ROOT, run_limits=await safe_body(request))
     return config()
+
+
+@router.put('/throughput')
+async def save_throughput(request: Request):
+    local_mutation(request)
+    update_local(ROOT, throughput=await safe_body(request))
+    return config()

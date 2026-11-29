@@ -79,6 +79,10 @@ def test_overlapping_long_chunks_produce_one_correct_global_anchor(tmp_path):
 
 def test_evidence_from_another_chunk_is_rejected(tmp_path):
     p = project('x' * 1100 + 'Arm A receives treatment.')
-    with pytest.raises(ModelError, match='evidence'):
-        generate_registry(p, client_for([mention('Arm A', 'Arm A receives treatment.')], tmp_path, chunk_chars=1000), {})
-    assert not p['mentions'] and not list(tmp_path.iterdir())
+    run = {}
+    generate_registry(p, client_for([mention('Arm A', 'Arm A receives treatment.')], tmp_path, chunk_chars=1000), run)
+    # The first range never contains the quote: that batch is isolated with its exact range, never anchored elsewhere.
+    assert run['status'] == 'completed_with_gaps'
+    assert [u['batch'] for u in run['unprocessed']] == [0] and 'evidence' in run['unprocessed'][0]['error']
+    assert run['unprocessed'][0]['ranges'] == [{'block_id': 'block', 'role': 'Protocol', 'start': 0, 'end': 1000}]
+    assert [(m['start'], m['end']) for m in p['mentions']] == [(1100, 1105)]

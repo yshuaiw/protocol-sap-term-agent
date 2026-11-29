@@ -2,7 +2,9 @@
 import hashlib
 import json
 
-CONTROL_FIELDS = {'max_calls', 'max_output_tokens', 'text_rpm', 'vision_rpm'}
+# Scheduling/packing controls. Per-request reasoning effort enters identity separately when it changes the request.
+CONTROL_FIELDS = {'max_calls', 'max_output_tokens', 'text_rpm', 'vision_rpm', 'text_tpm', 'vision_tpm',
+                  'concurrency', 'retries', 'link_input_chars', 'reasoning'}
 
 
 def semantic_config(config):

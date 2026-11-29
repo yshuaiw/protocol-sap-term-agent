@@ -1,8 +1,7 @@
 """Bounded provider requests. Never expose vendor error bodies, keys or raw HTTP exceptions."""
 import copy
 import json
-import math
-import re
+import threading
 import time
 from pathlib import Path
 
@@ -12,80 +11,14 @@ from pydantic import ValidationError
 from .config import Settings
 from .providers import PROVIDERS, ADAPTER_VERSION, request_spec, response_content
 from .diagnostics import rejected_output_summary
+from .throughput_policy import legacy_effort, requested_effort
 
 from .prompts import SYSTEM, TASKS
 from .request_limits import REQUEST_LIMITER
 from .cache_identity import CacheIdentity
-from .response_errors import OutputError
+from .response_errors import OutputError, ModelError, provider_error, rejects_reasoning, retry_delay  # noqa: F401 (re-exported)
 from ..operations import CURRENT, check, wait
 
-
-
-class ModelError(ValueError):
-    pass
-
-
-def retry_delay(response):
-    if response.status_code != 429:
-        return .25
-    try:
-        seconds = float(response.headers.get('retry-after', '2'))
-    except ValueError:
-        seconds = 2
-    if not math.isfinite(seconds) or seconds > 60:
-        raise ModelError('Provider rate limit requires a longer wait. This run stopped without upgrading or making further requests.')
-    return min(60, max(.25, seconds) + .5)
-
-
-def provider_error(response, stage, model, api_key, schema=None, provider='groq'):
-    """Map provider details to local messages; never echo arbitrary response text."""
-    try:
-        error = response.json().get('error', {})
-    except (ValueError, AttributeError):
-        error = {}
-    if not isinstance(error, dict):
-        error = {}
-    code = error.get('code')
-    message = error.get('message', '')
-    message = message.lower() if isinstance(message, str) else ''
-    reasons = {
-        'invalid_json_schema': 'The provider rejected the output schema.',
-        'json_validate_failed': 'Generated output failed provider JSON/schema validation.',
-        'model_not_found': 'The model is unavailable or this account lacks access.',
-        'model_decommissioned': 'The configured model was retired; select an available model.',
-        'context_length_exceeded': 'The request exceeds the model context limit; reduce the document batch size.',
-        'invalid_api_key': 'The API key was rejected; check local credentials.',
-        'rate_limit_exceeded': 'The account/model rate limit was reached; wait before retrying.',
-        'insufficient_quota': 'The account quota is exhausted; check the provider account.',
-    }
-    known_code = code if isinstance(code, str) and code in reasons and code != api_key else None
-    reason = reasons.get(known_code, {
-        400: 'The provider rejected the request; this status alone does not establish a credential or quota problem.',
-        401: 'Authentication failed; check local credentials.',
-        402: 'Billing or credit access is required; no automatic upgrade or retry was attempted.',
-        403: 'Access was denied; check account/model permissions.',
-        404: 'The endpoint or model is unavailable.',
-        413: 'The request is too large.',
-        429: 'A rate or quota limit was reached; check the provider account.',
-    }.get(response.status_code, 'The provider could not complete this request.'))
-    if not known_code:
-        if 'schema' in message:
-            reason = 'The provider rejected the output schema or generated output; inspect schema compatibility.'
-        elif 'image' in message and any(word in message for word in ('support', 'invalid', 'limit')):
-            reason = 'The provider rejected image input; check vision-model support and image limits.'
-    # Only predefined parameter names/keywords are exposed, never source text or failed_generation.
-    fields = ('response_format', 'max_completion_tokens', 'reasoning_format', 'include_reasoning',
-              'image_url', 'minLength', 'maxLength', 'minItems', 'maxItems', 'minimum', 'maximum',
-              'additionalProperties', 'required', 'strict')
-    hints = [field for field in fields if re.search(r'\b' + re.escape(field.lower()) + r'\b', message)]
-    metadata = (' Code: ' + known_code + '.') if known_code else ''
-    if hints:
-        metadata += ' Referenced request fields: ' + ', '.join(hints) + '.'
-    if schema is not None and known_code == 'json_validate_failed':
-        metadata += ' Rejected output analysis: ' + json.dumps(rejected_output_summary(error, schema)) + '.'
-    safe_model = model if re.fullmatch(r'[A-Za-z0-9_./-]{1,100}', model) and api_key not in model else '[configured model]'
-    return ModelError(f'{PROVIDERS[provider]["name"]} request failed (HTTP {response.status_code}; stage={stage}; model={safe_model}). '
-                      + reason + metadata + ' Raw provider content withheld. No rule fallback was used.')
 
 
 class ModelClient:
@@ -96,9 +29,27 @@ class ModelClient:
         self.records = []
         self.http_attempts = 0
         self._cache_identity = CacheIdentity(self.cache_dir)
-        self._pending_cache = None
+        # complete()/accept() pairs run on the same worker thread; attempts are shared across workers.
+        self._local = threading.local()
+        self._budget = threading.Lock()
         # Scripted contract fixtures skip wall-clock waits unless explicitly testing admission.
         self.limiter = limiter if limiter is not None else (None if isinstance(transport, httpx.MockTransport) else REQUEST_LIMITER)
+
+    @property
+    def _pending_cache(self):
+        return getattr(self._local, 'pending', None)
+
+    @_pending_cache.setter
+    def _pending_cache(self, value):
+        self._local.pending = value
+
+    def last_cached(self):
+        """Whether this thread's most recent complete() was served from cache."""
+        return getattr(self._local, 'cached', False)
+
+    def _record(self, record):
+        self._local.cached = record['cached']
+        self.records.append(record)
 
     def complete(self, stage, payload, schema, images=None, pdf=None, cache_only=False):
         check()
@@ -108,14 +59,14 @@ class ModelClient:
         self._pending_cache = None
         settings = self.settings
         if settings.offline:
-            raise ModelError('Model requests are disabled by TERM_AGENT_OFFLINE=1.')
+            raise ModelError('Model requests are disabled by TERM_AGENT_OFFLINE=1.', fatal=True)
         visual = bool(images or pdf)
         provider = settings.vision_provider if visual else settings.provider
         if provider not in PROVIDERS:
-            raise ModelError('Unsupported provider; no request made.')
+            raise ModelError('Unsupported provider; no request made.', fatal=True)
         key = settings.visual_key() if visual else settings.api_key
         if not key:
-            raise ModelError(f'{PROVIDERS[provider]["name"]} key is missing. Save a local key in API settings.')
+            raise ModelError(f'{PROVIDERS[provider]["name"]} key is missing. Save a local key in API settings.', fatal=True)
         if stage not in TASKS:
             raise ModelError('Unknown model stage. No request was made.')
         model = settings.vision_model if visual else settings.model
@@ -134,7 +85,11 @@ class ModelClient:
         prompt_version = {'discovery': 'discovery-v5-explicit-terms', 'linking': 'linking-v2-compact-refs'}.get(stage, 'prompt-v1')
         if stage in ('linking_scan', 'linking_verify', 'linking_create'):
             prompt_version = 'linking-v3-bounded-index'
-        digest, candidates = self._cache_identity.paths([stage, provider, model, settings.provenance(), schema.model_json_schema(), payload, images or [], pdf, prompt_version, simulation, ADAPTER_VERSION])
+        effort = requested_effort(provider, model, stage, settings.reasoning)
+        config = settings.provenance()
+        if effort != legacy_effort(provider, model, stage):
+            config['request_reasoning_effort'] = effort  # Only a changed request changes cache identity.
+        digest, candidates = self._cache_identity.paths([stage, provider, model, config, schema.model_json_schema(), payload, images or [], pdf, prompt_version, simulation, ADAPTER_VERSION])
         cache = self.cache_dir / (digest + '.json') if self.cache_dir else None
         for candidate in candidates:
             staged = operation.cache.get(candidate) if operation else None
@@ -145,7 +100,7 @@ class ModelClient:
             except (ValidationError, ValueError):
                 raise ModelError('Invalid local model cache; remove the affected ai-cache file and retry.') from None
             self.check_credentials(result)
-            self.records.append({'stage': stage, 'provider': provider, 'model': model, 'configuration': settings.provenance(), 'request_hash': candidate.stem, 'cached': True, 'usage': {}, 'simulation': simulation})
+            self._record({'stage': stage, 'provider': provider, 'model': model, 'configuration': settings.provenance(), 'request_hash': candidate.stem, 'cached': True, 'usage': {}, 'simulation': simulation})
             return result.model_dump()
         if cache_only:
             return None
@@ -153,25 +108,33 @@ class ModelClient:
         output_tokens = min(settings.max_output_tokens, {'boundary_scan': 2048, 'boundary_vision': 3072}.get(stage, settings.max_output_tokens))
         path, headers, body, format_name = request_spec(provider, model, key, stage, prompt, text,
                                                       schema.model_json_schema(), output_tokens, images, pdf)
+        body.pop('reasoning_effort', None)
+        if effort:
+            body['reasoning_effort'] = effort
+        reasoning_recovery = False
         strict = provider == 'groq' and body.get('response_format', {}).get('type') == 'json_schema'
         started = time.monotonic()
         format_recovery, transient_retry = False, False
         rate_retries, rate_waited = 0, 0
         request_attempts = 0
         rate_waited_seconds = 0
-        rpm = settings.request_rpm(provider, model)
+        rpm, tpm = settings.request_rpm(provider, model), settings.request_tpm(provider, model)
+        # Conservative estimate: ~3 characters per token for text/JSON, media by encoded size, plus reserved output.
+        estimate = (len(prompt) + len(text) + sum(len(u) for u in images or []) + len(pdf or '')) // 3 + output_tokens
+        ticket = {}
         rejected_outputs = []
         with httpx.Client(base_url=PROVIDERS[provider]['base'], timeout=90, trust_env=False,
                           transport=self.transport, follow_redirects=False) as client:
             # Each format permits two rate waits totaling <=60s, one format recovery and one server retry.
             while True:
-                if self.http_attempts >= settings.max_calls:
-                    raise ModelError(f'Per-run HTTP attempt budget reached ({settings.max_calls}); cache hits are free. Increase Run budgets for the next operation. No partial run was marked complete.')
                 if self.limiter is not None:
-                    rate_waited_seconds += self.limiter.acquire(provider, model, rpm)
+                    rate_waited_seconds += self.limiter.acquire(provider, model, rpm, tpm, estimate, ticket)
                 check()
+                with self._budget:
+                    if self.http_attempts >= settings.max_calls:
+                        raise ModelError(f'Per-run HTTP attempt budget reached ({settings.max_calls}); cache hits are free. Increase Run budgets for the next operation. No partial run was marked complete.', fatal=True)
+                    self.http_attempts += 1
                 request_attempts += 1
-                self.http_attempts += 1
                 try:
                     response = client.post(path, headers=headers, json=body)
                 except httpx.HTTPError:
@@ -188,6 +151,10 @@ class ModelClient:
                         self.limiter.defer(provider, model, delay)
                     else:
                         wait(delay)
+                    continue
+                if 'reasoning_effort' in body and not reasoning_recovery and rejects_reasoning(response):
+                    body.pop('reasoning_effort')  # This model keeps its default; the record says so.
+                    reasoning_recovery = True
                     continue
                 if response.status_code in (500, 502, 503) and not transient_retry:
                     transient_retry = True
@@ -232,11 +199,14 @@ class ModelClient:
             raise
         except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             raise ModelError(f'Malformed provider response; stage={stage}. Provider content withheld; no partial response or rule fallback was accepted.') from None
-        self.records.append({'stage': stage, 'provider': provider, 'model': model, 'configuration': settings.provenance(), 'request_hash': digest, 'cached': False,
+        if self.limiter is not None:
+            self.limiter.settle(ticket, usage.get('total_tokens'))
+        self._record({'stage': stage, 'provider': provider, 'model': model, 'configuration': settings.provenance(), 'request_hash': digest, 'cached': False,
                              'usage': usage, 'simulation': simulation, 'response_format': body.get('response_format', {}).get('type', format_name),
                              'format_recovery': format_recovery, 'request_attempts': request_attempts,
                              'rpm_limit': rpm, 'rate_wait_seconds': round(rate_waited_seconds, 3),
-                             'reasoning_effort': body.get('reasoning_effort', 'model default'),
+                             'reasoning_effort': body.get('reasoning_effort', 'model default'), 'reasoning_recovery': reasoning_recovery,
+                             'tpm_limit': tpm, 'estimated_tokens': estimate,
                              'max_completion_tokens': output_tokens, 'rejected_outputs': rejected_outputs,
                              'elapsed_seconds': round(time.monotonic() - started, 3)})
         if cache:

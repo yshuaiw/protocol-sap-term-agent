@@ -4,7 +4,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from .providers import PROVIDERS, ADAPTER_VERSION
 from .settings_store import CONFIG_LOCK, read_local, valid_model
-from .rate_policy import DEFAULT_RPM, validate_profiles
+from .rate_policy import DEFAULT_RPM, validate_profiles, validate_token_profiles
+from .throughput_policy import DEFAULT_THROUGHPUT, THROUGHPUT_RANGES, REASONING_STAGES, validate_throughput
 from .run_policy import DEFAULT_RUN_LIMITS, RUN_LIMIT_RANGES, validate_limits
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -77,6 +78,12 @@ class Settings:
     link_batch_size: int = 8
     max_output_tokens: int = DEFAULT_RUN_LIMITS['max_output_tokens']
     rate_limits: dict = field(default_factory=dict)
+    # Direct construction keeps historical serial behaviour; Settings.load applies DEFAULT_THROUGHPUT.
+    token_limits: dict = field(default_factory=dict)
+    concurrency: int = 1
+    retries: int = 0
+    link_input_chars: int = 60000
+    reasoning: dict = field(default_factory=lambda: {s: 'default' for s in REASONING_STAGES})
 
     @classmethod
     def load(cls, root=ROOT):
@@ -89,10 +96,14 @@ class Settings:
             raise ValueError('Unsupported provider in local API settings.')
         keys, status = credentials(env, local, root)
         rates = validate_profiles(local.get('rate_limits', {}))
+        tokens = validate_token_profiles(local.get('token_limits', {}))
+        throughput = validate_throughput(local['throughput']) if 'throughput' in local else validate_throughput({
+            key: number(env, 'TERM_AGENT_' + key.upper(), DEFAULT_THROUGHPUT[key], *THROUGHPUT_RANGES[key])
+            for key in THROUGHPUT_RANGES})
         limits = validate_limits(local['run_limits']) if 'run_limits' in local else validate_limits({
             key: number(env, 'TERM_AGENT_' + key.upper(), default, *RUN_LIMIT_RANGES[key])
             for key, default in DEFAULT_RUN_LIMITS.items()})
-        if any(k and k in str(rates) for k in keys.values()):
+        if any(k and k in str(rates) + str(tokens) for k in keys.values()):
             raise ValueError('Invalid local RPM settings; contents withheld.')
         mode = selected.get('pdf_mode', env.get('TERM_AGENT_PDF_MODE', 'vision'))
         if mode not in ('vision', 'text', 'native'):
@@ -104,15 +115,19 @@ class Settings:
         return cls(api_key=keys[provider], model=model, provider=provider, vision_provider=visual,
                    vision_api_key=keys[visual], key_status=status, vision_model=vision_model, pdf_mode=mode, rate_limits=rates,
                    offline=env.get('TERM_AGENT_OFFLINE', '0') == '1',
-                   max_calls=limits['max_calls'],
-                   chunk_chars=number(env, 'TERM_AGENT_CHUNK_CHARS', 7000, 1000, 15000),
-                   chunk_units=number(env, 'TERM_AGENT_CHUNK_UNITS', 8, 1, 32),
-                   link_batch_size=number(env, 'TERM_AGENT_LINK_BATCH_SIZE', 8, 1, 20),
-                   max_output_tokens=limits['max_output_tokens'])
+                   max_calls=limits['max_calls'], token_limits=tokens,
+                   chunk_chars=throughput['chunk_chars'], chunk_units=throughput['chunk_units'],
+                   link_batch_size=throughput['link_batch_size'], link_input_chars=throughput['link_input_chars'],
+                   concurrency=throughput['concurrency'], retries=throughput['retries'],
+                   reasoning=throughput['reasoning'], max_output_tokens=limits['max_output_tokens'])
 
     def public(self):
         return {'provider': self.provider, 'vision_provider': self.vision_provider,
-                'rate_limits': self.rate_limits, 'rate_defaults': DEFAULT_RPM,
+                'rate_limits': self.rate_limits, 'rate_defaults': DEFAULT_RPM, 'token_limits': self.token_limits,
+                'text_tpm': self.request_tpm(self.provider, self.model),
+                'vision_tpm': self.request_tpm(self.vision_provider, self.vision_model),
+                'throughput': self.throughput(), 'throughput_defaults': DEFAULT_THROUGHPUT,
+                'throughput_ranges': THROUGHPUT_RANGES,
                 'text_rpm': self.request_rpm(self.provider, self.model),
                 'vision_rpm': self.request_rpm(self.vision_provider, self.vision_model),
                 'key_configured': bool(self.api_key), 'vision_key_configured': bool(self.visual_key()), 'model': self.model,
@@ -134,9 +149,20 @@ class Settings:
     def request_rpm(self, provider, model):
         return self.rate_limits.get(provider, {}).get(model, DEFAULT_RPM[provider])
 
+    def request_tpm(self, provider, model):
+        """None means no application token cap; the provider's own limits still apply."""
+        return self.token_limits.get(provider, {}).get(model)
+
+    def throughput(self):
+        return {key: getattr(self, key) for key in DEFAULT_THROUGHPUT} | {'reasoning': dict(self.reasoning)}
+
     def provenance(self):
         """Allowlist only non-secret request-affecting settings for portable history."""
         return {key: getattr(self, key) for key in ('provider', 'model', 'vision_provider', 'vision_model', 'pdf_mode',
                 'max_calls', 'chunk_chars', 'chunk_units', 'link_batch_size', 'max_output_tokens')} | {
                     'adapter': ADAPTER_VERSION, 'text_rpm': self.request_rpm(self.provider, self.model),
-                    'vision_rpm': self.request_rpm(self.vision_provider, self.vision_model)}
+                    'vision_rpm': self.request_rpm(self.vision_provider, self.vision_model),
+                    'text_tpm': self.request_tpm(self.provider, self.model),
+                    'vision_tpm': self.request_tpm(self.vision_provider, self.vision_model),
+                    'concurrency': self.concurrency, 'retries': self.retries,
+                    'link_input_chars': self.link_input_chars, 'reasoning': dict(self.reasoning)}

@@ -3,6 +3,7 @@ import hashlib
 import json
 
 from .client import ModelError
+from .concurrency import run_units
 from .schemas import Extraction, DiscoveryRepairs
 
 
@@ -117,14 +118,44 @@ def validate_discovery(response, units, lookup, client, run):
     return valid
 
 
-def generate_registry(project, client, run):
+def unit_ranges(units):
+    return [{'block_id': u['block_id'], 'role': u['role'], 'start': u['start'], 'end': u['end']} for u in units]
+
+
+def record_unprocessed(run, stage, index, ranges, error):
+    """A failed batch keeps its exact source ranges so reviewers and reruns know what is missing."""
+    run.setdefault('unprocessed', []).append({'stage': stage, 'batch': index, 'ranges': ranges, 'error': error[:600]})
+    run.setdefault('coverage_gaps', []).append(
+        f'{stage} batch {index + 1} failed after retries and was not processed ({len(ranges)} range(s)); '
+        'rerunning retries only unprocessed batches because accepted batches are cached.')
+
+
+def discover(project, client, run):
+    """Submit every selected range concurrently; return candidates in deterministic chunk order."""
     chunks = list(document_chunks(project['documents'], client.settings.chunk_chars, client.settings.chunk_units))
     lookup = {b['id']: (d, b) for d in project['documents'] for b in d['blocks']}
-    found = {}
     run.update(status='running', chunks_total=len(chunks), chunks_completed=0, candidates=0)
-    for index, units in enumerate(chunks):
+
+    def work(units):
+        stats = {}  # Per-attempt; merged in order after all batches finish.
         response = client.complete('discovery', discovery_payload(units), Extraction)
-        for item in validate_discovery(response, units, lookup, client, run):
+        valid = validate_discovery(response, units, lookup, client, stats)
+        client.accept()
+        return valid, stats
+
+    def progress(index, outcome):
+        run['chunks_completed'] += 1
+
+    found = {}
+    for index, ((result, error), units) in enumerate(zip(run_units(client, chunks, work, progress), chunks)):
+        if error:
+            record_unprocessed(run, 'discovery', index, unit_ranges(units), error)
+            continue
+        valid, stats = result
+        if stats.get('discovery_repair_operations'):
+            run['discovery_repair_operations'] = run.get('discovery_repair_operations', 0) + stats['discovery_repair_operations']
+        run.setdefault('discovery_exclusions', []).extend(stats.get('discovery_exclusions', []))
+        for item in valid:
             bid, start, end = item['block_id'], item['start'], item['end']
             doc, block = lookup[bid]
             source_unit = next(u for u in units if u['block_id'] == bid and u['start'] <= start < end <= u['end'])
@@ -136,11 +167,18 @@ def generate_registry(project, client, run):
                               'preceding_context': source_unit['preceding_context'],
                               'following_context': source_unit['following_context'],
                               'evidence_kind': block.get('evidence_kind', 'native_text')}
-        run.update(chunks_completed=index + 1, candidates=len(found))
-        client.accept()
-    candidates = list(found.values())
+    run['candidates'] = len(found)
+    return list(found.values()), lookup
+
+
+def generate_registry(project, client, run):
+    candidates, lookup = discover(project, client, run)
     from .linking import link_registry
     link_registry(project, candidates, client, run)
     project['engine'] = client.settings.provider + '-ai-v1'
-    run.update(status='completed', concepts=len(project['concepts']), mentions=len(project['mentions']),
-               blocks_scanned=len(lookup), coverage_notice='All selected text blocks submitted. Semantic recall is not certified. Visual transcriptions and unsupported media require review.')
+    gaps = bool(run.get('unprocessed'))
+    run.update(status='completed_with_gaps' if gaps else 'completed', concepts=len(project['concepts']),
+               mentions=len(project['mentions']), blocks_scanned=len(lookup),
+               coverage_notice=('Some selected batches failed after retries and are listed as unprocessed. ' if gaps else
+                                'All selected text blocks submitted. ') +
+               'Semantic recall is not certified. Visual transcriptions and unsupported media require review.')
