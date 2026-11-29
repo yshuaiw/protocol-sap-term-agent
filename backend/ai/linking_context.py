@@ -6,7 +6,12 @@ from .prompts import SYSTEM, TASKS
 from .providers import request_spec
 from .schemas import Links
 
-INPUT_BUDGET = 60000  # Serialized characters, not a claim about provider token capacity.
+INPUT_BUDGET = 60000  # Default serialized characters, not a claim about provider token capacity.
+
+
+def budget(client):
+    """Per-request linking envelope; larger-context models may be given more in throughput settings."""
+    return getattr(client.settings, 'link_input_chars', INPUT_BUDGET)
 
 
 def request_size(client, stage, payload):
@@ -17,7 +22,7 @@ def request_size(client, stage, payload):
 
 
 def fits(client, stage, payload, reserve=0):
-    return request_size(client, stage, payload) <= INPUT_BUDGET - reserve
+    return request_size(client, stage, payload) <= budget(client) - reserve
 
 
 def wire_candidate(c, ident):
@@ -26,7 +31,9 @@ def wire_candidate(c, ident):
             'preceding_context', 'following_context', 'evidence_kind')
     return {**{k: c[k] for k in keys if k in c}, 'id': ident, 'context': c['context'][start:end],
             'context_range': [start, end], 'context_complete': start == 0 and end == len(c['context']),
-            'source': {k: c[k] for k in ('doc_id', 'block_id', 'start', 'end') if k in c}}
+            'source': {k: c[k] for k in ('doc_id', 'block_id', 'start', 'end') if k in c},
+            # A merged form unit shows how often the identical spelling occurs and several diverse contexts.
+            **({'occurrences': c['occurrences'], 'other_contexts': c['other_contexts']} if c.get('occurrences', 1) > 1 else {})}
 
 
 def concept_card(c, representative, ident):

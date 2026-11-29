@@ -45,11 +45,26 @@ def test_program_locates_unicode_quote_without_model_character_counts(tmp_path):
 def test_context_quotes_distinguish_repeated_terms_and_model_concepts(tmp_path):
     text = 'Arm A receives 10 mg. Historical Arm A received placebo.'
     p = project(text)
-    generate_registry(p, client_for([mention('Arm A', 'Arm A receives 10 mg.'),
-        mention('Arm A', 'Historical Arm A received placebo.')], tmp_path), {})
+    seen = []
+    def reply(request):
+        payload = json.loads(json.loads(request.content)['messages'][1]['content'])
+        if 'chunks' in payload:
+            answer = {'mentions': [mention('Arm A', 'Arm A receives 10 mg.'), mention('Arm A', 'Historical Arm A received placebo.')]}
+        else:
+            seen.extend(payload['candidates'])
+            # Identical spellings arrive as one form with both contexts; the model flags the differing meanings.
+            answer = {'assignments': [{'candidate_id': c['id'], 'group_id': 'new:arm-a', 'canonical_name': 'Arm A',
+                'category': 'treatment', 'definition': 'Fixture group.', 'reason': 'Contexts differ: current dose vs historical placebo.',
+                'ambiguous': c.get('occurrences', 1) > 1} for c in payload['candidates']]}
+        return httpx.Response(200, json={'choices': [{'finish_reason': 'stop', 'message': {'content': json.dumps(answer)}}]})
+    client = GroqClient(Settings(api_key='fixture-key'), transport=httpx.MockTransport(reply), cache_dir=tmp_path)
+    generate_registry(p, client, {})
     assert [m['start'] for m in p['mentions']] == [0, text.rindex('Arm A')]
+    assert len(seen) == 1 and seen[0]['occurrences'] == 2
+    assert 'Historical Arm A received placebo.' in seen[0]['other_contexts'][0]['context']
     assert len(p['concepts']) == 2
     assert p['mentions'][0]['concept_id'] != p['mentions'][1]['concept_id']
+    assert all(m['model_link_status'] == 'ambiguous' for m in p['mentions'])
 
 
 @pytest.mark.parametrize(('text', 'proposal', 'error'), [

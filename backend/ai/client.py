@@ -77,14 +77,14 @@ class ModelClient:
         if images and not PROVIDERS[provider]['vision']:
             raise ModelError('This adapter does not support image input; select a visual provider.')
         text = json.dumps(payload, ensure_ascii=False)
-        if len(text) > 100000:
+        if len(text) > max(100000, getattr(settings, 'link_input_chars', 0) + 20000):
             if cache_only:
                 return None
             raise ModelError('Model payload is too large. Reduce batch size; content was not silently truncated.')
         simulation = isinstance(self.transport, httpx.MockTransport)
         prompt_version = {'discovery': 'discovery-v5-explicit-terms', 'linking': 'linking-v2-compact-refs'}.get(stage, 'prompt-v1')
         if stage in ('linking_scan', 'linking_verify', 'linking_create'):
-            prompt_version = 'linking-v3-bounded-index'
+            prompt_version = 'linking-v4-merged-forms'
         effort = requested_effort(provider, model, stage, settings.reasoning)
         config = settings.provenance()
         if effort != legacy_effort(provider, model, stage):

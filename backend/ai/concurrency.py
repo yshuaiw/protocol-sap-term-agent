@@ -24,12 +24,13 @@ def with_retries(client, work):
                 raise
 
 
-def run_units(client, items, work, progress=None, isolate=True):
+def run_units(client, items, work, progress=None, isolate=True, retry=True):
     """Return [(result, error_message_or_None)] in input order.
 
     With isolate=True a non-fatal ModelError (after retries) marks only that unit as failed. Cancellation,
     fatal errors (credentials, quota, attempt budget) and unexpected exceptions stop scheduling new units
-    and propagate once in-flight units finish. If every unit failed, the first failure propagates."""
+    and propagate once in-flight units finish. If every unit failed, the first failure propagates.
+    retry=False leaves retries to an enclosing with_retries (avoids multiplying attempts)."""
     items = list(items)
     outcomes = [None] * len(items)
     stop, lock, failures = threading.Event(), threading.Lock(), []
@@ -38,7 +39,7 @@ def run_units(client, items, work, progress=None, isolate=True):
         if stop.is_set():
             return
         try:
-            outcome = (with_retries(client, lambda: work(items[index])), None)
+            outcome = (with_retries(client, lambda: work(items[index])) if retry else work(items[index]), None)
         except ModelError as exc:
             if exc.fatal or not isolate:
                 stop.set()
