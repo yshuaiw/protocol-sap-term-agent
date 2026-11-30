@@ -64,8 +64,10 @@ def test_openai_sends_stage_sized_output_budgets_and_other_providers_keep_the_ru
 
 
 def test_discovery_keeps_every_abbreviation_list_entry_with_its_expansion():
-    """D25/D27: every abbreviation-list row is a label; abbreviation and expansion are two occurrences."""
+    """D25/D27/D28: every abbreviation-list row is a label; abbreviation and expansion are two occurrences."""
     from backend.ai.prompts import TASKS
     task = TASKS['discovery']
     assert 'EVERY entry of an abbreviation list' in task and 'laboratory test, diagnosis' in task and 'expansion' in task
     assert task.index('Abbreviation-list rule') < task.index('Outside abbreviation lists, exclude')
+    # v8: the no-skip rule is limited to the list; contents entries and topic headings are not terms by themselves.
+    assert 'do not skip any row of the abbreviation list' in task and 'NOT abbreviation lists and NOT definitions' in task

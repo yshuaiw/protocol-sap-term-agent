@@ -107,7 +107,7 @@ def test_legacy_cache_survives_budget_raise_without_rewriting(tmp_path):
     cache = tmp_path / 'ai-cache'
     cache.mkdir()
     identity = ['discovery', 'groq', 'openai/gpt-oss-20b', old, Extraction.model_json_schema(), {'part': 1},
-                [], None, 'discovery-v7-abbreviation-list', True, ADAPTER_VERSION]
+                [], None, 'discovery-v8-no-topic-headings', True, ADAPTER_VERSION]
     digest = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     existing = cache / (digest + '.json')
     existing.write_text('{"mentions":[]}')
