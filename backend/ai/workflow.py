@@ -95,6 +95,8 @@ def validate_discovery(response, units, lookup, client, run):
     if not rejected:
         return valid
     # One model repair pass; no unanchored item is accepted or silently discarded.
+    # complete() replaces this thread's pending cache, so keep the original response for caching after a valid repair.
+    original = client._pending_cache
     try:
         repaired = client.complete('discovery_repair', {**discovery_payload(units), 'rejected': rejected}, DiscoveryRepairs)
     except ModelError as error:
@@ -115,6 +117,9 @@ def validate_discovery(response, units, lookup, client, run):
             raise ModelError('Discovery evidence remains unresolved after one model repair pass; existing register retained.')
     run['discovery_repair_operations'] = run.get('discovery_repair_operations', 0) + 1
     run.setdefault('discovery_exclusions', []).extend(exclusions)
+    # Both responses are cached only together and only after the repair validated, so a rerun replays both exactly.
+    client.accept()
+    client._pending_cache = original
     return valid
 
 

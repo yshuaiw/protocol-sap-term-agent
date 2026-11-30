@@ -45,3 +45,9 @@ def test_failed_evidence_gets_one_model_decision_with_source_guards(tmp_path, ac
         assert run['discovery_repair_operations'] == 1
         assert len(run['discovery_exclusions']) == (1 if action == 'out_of_scope' else 0)
     assert stages.count('repair') == 1
+    if action in ('corrected', 'out_of_scope'):
+        # Rerun from cache: the original discovery and its repair both replay, so nothing is resent.
+        stages.clear()
+        again, rerun = project(text), {}
+        generate_registry(again, client, rerun)
+        assert stages == [] and [m['text'] for m in again['mentions']] == [m['text'] for m in p['mentions']]
