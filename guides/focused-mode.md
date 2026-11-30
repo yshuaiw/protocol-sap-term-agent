@@ -12,8 +12,9 @@ The first paid long-document run with the throughput changes (HPTN 084, 230 + 71
 
 | Area | Before | Focused mode |
 |---|---|---|
-| `label` scope | Any label-like term; adverse-event names and lab analytes leaked in | Only objects the documents define or name: abbreviation-list entries, analysis populations, substudies, study steps, group names and terms the documents explicitly define |
-| Ambiguous spelling | Every occurrence became its own concept (one run: TDF/FTC → 187 concepts) | One concept per spelling; its occurrences stay **unresolved** for reviewer association |
+| `label` scope | Any label-like term; adverse-event names and lab analytes leaked in | Only objects the documents define or name: abbreviation-list entries (all of them, including organizations and systems; the annotation guideline uses the same rule), analysis populations, substudies, study steps, group names and terms the documents explicitly define |
+| Ambiguous spelling | Every occurrence became its own concept (one run: TDF/FTC → 187 concepts) | One concept per spelling; its occurrences stay **unresolved** for reviewer association. An uncertain evidence check for a matched existing concept keeps the occurrences under that concept (unresolved) instead of creating a duplicate. Only a model ambiguity flag adds the "different meanings" note; program holds state their own reason |
+| Case variants | Case-sensitive forms (`Full analysis set` and `full analysis set` were linked separately) | Case variants merge into one form; abbreviation-like spellings (≥2 uppercase letters that make up at least half of the letters, no word over 5 letters: `CAB LA`, `FAS`, `eGFR`) stay case-sensitive |
 | Model links | Every link waited for human confirmation | Supported links are **model-accepted** and active for renames. Flagged, conflicting and unknown associations need a reviewer. Any reviewer edit records `review_origin: reviewer` |
 | Rename approval | Each row ticked individually | Proposed updates start selected; the reviewer clears rejections, decides unresolved rows in the register and approves the batch once |
 | Explanations | Full occurrence scan for every concept during generation | Generation keeps discovery's definition and its first source location. **Generate sourced explanation** runs the scan for one concept; the bulk button remains for small projects |

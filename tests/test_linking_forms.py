@@ -37,7 +37,32 @@ def client_for(callback, cache=None, **settings):
     return client
 
 
-def test_identical_spellings_merge_case_sensitively_with_diverse_contexts():
+def test_case_variants_merge_except_abbreviation_like_spellings():
+    items = [occurrence('Full analysis set', 'f1'), occurrence('full analysis set', 'f2', role='SAP', page=2),
+             occurrence('FULL ANALYSIS SET', 'f3', page=3), occurrence('eGFR', 'e1'), occurrence('EGFR', 'e2')]
+    units = form_units(items)
+    assert [u['text'] for u in units] == ['Full analysis set', 'eGFR', 'EGFR']
+    assert units[0]['occurrences'] == 3 and units[0]['other_spellings'] == ['full analysis set', 'FULL ANALYSIS SET']
+    project = {'id': 'fixture'}
+    link_registry(project, items[:3], client_for(lambda p: {'assignments': [
+        assignment(c, 'new:fas', 'full analysis set') for c in p['candidates']]}), {})
+    concept, = project['concepts']
+    assert concept['aliases'] == [] and {m['concept_id'] for m in project['mentions']} == {concept['id']}
+
+
+def test_uncertain_evidence_check_keeps_matched_concept_with_unresolved_occurrences():
+    items = [occurrence('Full analysis set', 'f1'), occurrence('Full analysis set', 'f2', role='SAP', page=2)]
+    concepts, reps = ledger(1)
+    def reply(p):
+        uncertain = p['phase'] == 'evidence_page'
+        return {'assignments': [assignment(c, p['ledger'][0]['id'], 'Target group', uncertain) for c in p['candidates']]}
+    result = resolve_group(form_units(items), concepts, reps, client_for(reply), {})
+    assert result[0]['group_id'] == 'concept-0' and result[0]['hold'] == 'match'
+    assert result[0]['reason'].startswith("Matched to existing concept 'Target group'")
+    assert 'different meanings' not in result[0]['reason']
+
+
+def test_identical_spellings_merge_with_diverse_contexts():
     items = [occurrence('CAB LA', 'p1'), occurrence('CAB LA', 'p1b'), occurrence('CAB LA', 'p7', page=7),
              occurrence('CAB LA', 's3', role='SAP', page=3), occurrence('cab la', 'lower'),
              *[occurrence('CAB LA', f'x{i}', page=20 + i) for i in range(6)]]

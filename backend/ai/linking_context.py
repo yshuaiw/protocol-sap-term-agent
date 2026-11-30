@@ -35,7 +35,8 @@ def wire_candidate(c, ident):
             'context_range': [start, end], 'context_complete': start == 0 and end == len(c['context']),
             'source': {k: c[k] for k in ('doc_id', 'block_id', 'start', 'end') if k in c},
             # A merged form unit shows how often the identical spelling occurs and several diverse contexts.
-            **({'occurrences': c['occurrences'], 'other_contexts': c['other_contexts']} if c.get('occurrences', 1) > 1 else {})}
+            **({'occurrences': c['occurrences'], 'other_contexts': c['other_contexts']} if c.get('occurrences', 1) > 1 else {}),
+            **({'other_spellings': c['other_spellings']} if c.get('other_spellings') else {})}
 
 
 def concept_card(c, representative, ident):

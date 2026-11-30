@@ -72,7 +72,8 @@ def test_long_evidence_tail_conflict_cannot_be_ignored():
         conflict = any('DIFFERENT MEANING' in r['text'] for r in p.get('source_ranges', []))
         return {'assignments': [assignment(c, p['ledger'][0]['id'], 'Target group', conflict) for c in p['candidates']]}
     result = resolve_group([candidate()], concepts, reps, client_for(reply), {})
-    assert result[0]['ambiguous'] and result[0]['group_id'].startswith('new:')
+    # The tail conflict is not ignored: the match is kept but held unresolved for the reviewer (D23).
+    assert result[0]['ambiguous'] and result[0]['group_id'] == 'concept-0' and result[0]['hold'] == 'match'
     ordered = sorted(seen_ranges, key=lambda r: r['start'])
     end = 0
     for row in ordered:

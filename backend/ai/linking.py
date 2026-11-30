@@ -1,4 +1,5 @@
 """Paged semantic association with explicit abstention, merged identical spellings and exact legacy-cache replay."""
+import re
 import threading
 
 from .client import ModelError
@@ -55,14 +56,23 @@ def accepted(client, stage, payload, progress):
 def abstain(c, reason):
     """Abstention keeps a merged form as one concept; its occurrences await reviewer association."""
     return dict(candidate_id=c['id'], group_id='new:uncertain-' + c['id'], canonical_name=c['canonical_name'],
-                category=c['category'], definition=c['definition'], reason=reason[:1500], ambiguous=True)
+                category=c['category'], definition=c['definition'], reason=reason[:1500], ambiguous=True, hold='program')
+
+
+def form_key(text):
+    """Case-insensitive, except abbreviation-like spellings (CAB LA, FAS, eGFR, HbA1c) where case can carry meaning."""
+    letters = [ch for ch in text if ch.isalpha()]
+    upper = sum(ch.isupper() for ch in letters)
+    words = re.findall(r'[^\W\d_]+', text)
+    abbreviation = upper >= 2 and upper * 2 >= len(letters) and max(map(len, words), default=0) <= 5
+    return text if abbreviation else text.casefold()
 
 
 def form_units(candidates):
-    """Merge exact (case-sensitive) identical spellings across documents; keep every member occurrence."""
+    """Merge identical spellings (see form_key) across documents; keep every member occurrence."""
     forms = {}
     for c in candidates:
-        forms.setdefault(c['text'], []).append(c)
+        forms.setdefault(form_key(c['text']), []).append(c)
     units = []
     for members in forms.values():
         first, chosen, seen = members[0], [], {(members[0]['role'], members[0]['page'])}
@@ -76,7 +86,9 @@ def form_units(candidates):
                 chosen.append(m)
         others = [{'role': m['role'], 'page': m['page'], 'region': m['region'], 'evidence': m['evidence'],
                    'context': m['context'][max(0, m['start'] - 300):m['end'] + 300]} for m in chosen]
-        units.append({**first, 'members': members, 'occurrences': len(members), 'other_contexts': others})
+        spellings = list(dict.fromkeys(m['text'] for m in members if m['text'] != first['text']))
+        units.append({**first, 'members': members, 'occurrences': len(members), 'other_contexts': others,
+                      **({'other_spellings': spellings} if spellings else {})})
     return units
 
 
@@ -110,17 +122,26 @@ def verify_pairs(pairs, concepts, representatives, refs, client, progress):
                     unique[key] = {**row, 'owners': [row['owner']]}
         packets = list(evidence_packets(client, base, unique.values()))
         outcomes = run_units(client, packets, lambda packet: accepted(client, 'linking_verify', packet, progress), isolate=False, retry=False)
+        uncertain = set()
         for rows, _ in outcomes:
             for item in rows:
                 cid = next(cid for c, cid in group if c['id'] == item['candidate_id'])
-                if (item['ambiguous'] or item['group_id'] != refs[cid] or
-                        (item['canonical_name'], item['category']) != (concepts[cid]['name'], concepts[cid]['category'])):
+                if (item['group_id'] != refs[cid] or item['category'] != concepts[cid]['category'] or
+                        item['canonical_name'].casefold() != concepts[cid]['name'].casefold()):
                     valid[item['candidate_id']] = False
-                latest[item['candidate_id']] = {**item, 'group_id': cid}
+                elif item['ambiguous']:
+                    uncertain.add(item['candidate_id'])
+                latest[item['candidate_id']] = {**item, 'group_id': cid, 'canonical_name': concepts[cid]['name']}
         bump(progress, 'evidence_requests', len(packets))
-        for c, _ in group:
-            results[c['id']] = latest[c['id']] if valid[c['id']] else abstain(
-                c, 'Conflicting or insufficient full-source evidence; reviewer association required.')
+        for c, cid in group:
+            if not valid[c['id']]:
+                results[c['id']] = abstain(c, 'Conflicting or insufficient full-source evidence; reviewer association required.')
+            elif c['id'] in uncertain:
+                results[c['id']] = {**latest[c['id']], 'ambiguous': True, 'hold': 'match',
+                                    'reason': f"Matched to existing concept '{concepts[cid]['name']}', but the evidence check was uncertain; "
+                                              'review each occurrence. ' + latest[c['id']]['reason']}
+            else:
+                results[c['id']] = latest[c['id']]
     return results
 
 
@@ -234,7 +255,7 @@ def link_registry(project, candidates, client, run):
             unit = unit_map[item['candidate_id']]
             members = unit.get('members', [unit])
             raw = item['group_id']
-            if item['ambiguous']:
+            if item['ambiguous'] and not (item.get('hold') == 'match' and raw in concepts):
                 cid = stable_id('ambiguous', item['candidate_id'])
             elif raw in concepts:
                 cid = raw
@@ -248,7 +269,7 @@ def link_registry(project, candidates, client, run):
                 cid = stable_id('link-conflict', item['candidate_id'])
                 item = {**item, 'ambiguous': True, 'reason': 'Model group ID conflicts with its name/category; kept separate for reviewer association. ' + item['reason']}
                 run.setdefault('linking_conflicts', []).append(item['candidate_id'])
-            if item['ambiguous'] and len(members) > 1:
+            if item['ambiguous'] and not item.get('hold') and len(members) > 1:
                 # One concept per form (not per occurrence); every occurrence is listed for reviewer association.
                 item = {**item, 'reason': 'Identical spelling may carry different meanings; review each listed occurrence. ' + item['reason']}
             for c in members:
@@ -261,7 +282,8 @@ def link_registry(project, candidates, client, run):
                             'Model-accepted concept; active for renames until a reviewer changes it.',
                     'origin': client.settings.provider})
                 representatives.setdefault(cid, unit)
-                if c['text'] != concepts[cid]['name'] and c['text'] not in concepts[cid]['aliases']:
+                # Case variants are one form for renaming (mappings are case-insensitive), so they are not separate aliases.
+                if c['text'].casefold() not in {f.casefold() for f in (concepts[cid]['name'], *concepts[cid]['aliases'])}:
                     concepts[cid]['aliases'].append(c['text'])
                 mentions.append(mention_for(c, cid, item, client))
         ledger = [{k: c[k] for k in ('id', 'name', 'category', 'definition', 'aliases', 'evidence')} for c in concepts.values()]
