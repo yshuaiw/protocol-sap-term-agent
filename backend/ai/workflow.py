@@ -5,6 +5,7 @@ import json
 from .client import ModelError
 from .concurrency import run_units
 from .schemas import Extraction, DiscoveryRepairs
+from ..operations import check
 
 
 def stable_id(*parts):
@@ -180,6 +181,9 @@ def generate_registry(project, client, run):
     candidates, lookup = discover(project, client, run)
     from .linking import link_registry
     link_registry(project, candidates, client, run)
+    from .completion import complete_exact_forms
+    check()
+    run['exact_form_completion'] = complete_exact_forms(project)
     project['engine'] = client.settings.provider + '-ai-v1'
     gaps = bool(run.get('unprocessed'))
     run.update(status='completed_with_gaps' if gaps else 'completed', concepts=len(project['concepts']),
