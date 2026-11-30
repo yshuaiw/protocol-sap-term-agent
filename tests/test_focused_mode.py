@@ -61,3 +61,11 @@ def test_openai_sends_stage_sized_output_budgets_and_other_providers_keep_the_ru
         client.complete('discovery', {'part': provider}, Extraction)
     sizes = [b.get('max_completion_tokens', b.get('max_tokens')) for b in bodies]
     assert sizes == [12288, 16384]
+
+
+def test_discovery_keeps_every_abbreviation_list_entry_with_its_expansion():
+    """D25/D27: every abbreviation-list row is a label; abbreviation and expansion are two occurrences."""
+    from backend.ai.prompts import TASKS
+    task = TASKS['discovery']
+    assert 'EVERY entry of an abbreviation list' in task and 'laboratory test, diagnosis' in task and 'expansion' in task
+    assert task.index('Abbreviation-list rule') < task.index('Outside abbreviation lists, exclude')

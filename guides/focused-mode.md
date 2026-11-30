@@ -12,7 +12,7 @@ The first paid long-document run with the throughput changes (HPTN 084, 230 + 71
 
 | Area | Before | Focused mode |
 |---|---|---|
-| `label` scope | Any label-like term; adverse-event names and lab analytes leaked in | Only objects the documents define or name: abbreviation-list entries (all of them, including organizations and systems; the annotation guideline uses the same rule), analysis populations, substudies, study steps, group names and terms the documents explicitly define |
+| `label` scope | Any label-like term; adverse-event names and lab analytes leaked in | Only objects the documents define or name: every abbreviation-list entry (including laboratory tests, diagnoses, organizations and systems; abbreviation and expansion are two occurrences; the annotation guideline and plain baseline use the same rule), analysis populations, substudies, study steps, group names and terms the documents explicitly define |
 | Ambiguous spelling | Every occurrence became its own concept (one run: TDF/FTC → 187 concepts) | One concept per spelling; its occurrences stay **unresolved** for reviewer association. When the index pages or the evidence check name one existing concept but the model is uncertain, the occurrences stay under that concept (unresolved) instead of becoming a duplicate. An index answer of "no match here" (`new:*`) counts as no hit even when flagged, so related but distinct terms (time-to-first endpoints vs their component events) are created as new concepts; creation can still flag them. Only a model ambiguity flag adds the "different meanings" note; program holds state their own reason |
 | Case variants | Case-sensitive forms (`Full analysis set` and `full analysis set` were linked separately) | Case variants merge into one form; abbreviation-like spellings (≥2 uppercase letters that make up at least half of the letters, no word over 5 letters: `CAB LA`, `FAS`, `eGFR`) stay case-sensitive |
 | Model links | Every link waited for human confirmation | Supported links are **model-accepted** and active for renames. Flagged, conflicting and unknown associations need a reviewer. Any reviewer edit records `review_origin: reviewer` |
@@ -32,7 +32,7 @@ The evaluation baseline is a separate plain API tool that calls the same model w
 
 ## Cache compatibility
 
-The discovery prompt changed (`discovery-v6-focused-labels`), so earlier discovery caches are not reused. Linking prompts and explanation prompts are unchanged; their caches remain valid for identical requests.
+The discovery prompt changed (`discovery-v6-focused-labels`, then `discovery-v7-abbreviation-list`), so earlier discovery caches are not reused. v7 exists because the v6 exclusion of laboratory and diagnosis names also suppressed abbreviation-list rows: on the DAPA-CKD trial the agent covered about 37 of 75 list rows, missing ALT and BUN but also ITT, IxRS and ESRD. Linking prompts and explanation prompts are unchanged; their caches remain valid for identical requests.
 
 ## Verification boundaries
 
