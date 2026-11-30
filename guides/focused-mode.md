@@ -32,7 +32,7 @@ The evaluation baseline is a separate plain API tool that calls the same model w
 
 ## Cache compatibility
 
-The discovery prompt changed (`discovery-v6-focused-labels`, then `discovery-v7-abbreviation-list`), so earlier discovery caches are not reused. v7 exists because the v6 exclusion of laboratory and diagnosis names also suppressed abbreviation-list rows: on the DAPA-CKD trial the agent covered about 37 of 75 list rows, missing ALT and BUN but also ITT, IxRS and ESRD. Linking prompts and explanation prompts are unchanged; their caches remain valid for identical requests.
+The discovery prompt changed (`discovery-v6-focused-labels`, then `discovery-v7-abbreviation-list`), so earlier discovery caches are not reused. v7 exists because the v6 exclusion of laboratory and diagnosis names also suppressed abbreviation-list rows: on the DAPA-CKD trial the agent covered 37 of 89 list rows, missing ALT and BUN but also ITT, IxRS and ESRD. Linking prompts and explanation prompts are unchanged; their caches remain valid for identical requests.
 
 ## Verification boundaries
 
