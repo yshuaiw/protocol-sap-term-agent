@@ -150,7 +150,7 @@ def resolve_group(group, concepts, representatives, client, progress):
     reverse = {v: k for k, v in refs.items()}
     local = [{**c, 'id': f'C{i+1}'} for i, c in enumerate(group)]
     original = {c['id']: group[i]['id'] for i, c in enumerate(local)}
-    uncertain, hits = set(), {c['id']: set() for c in local}
+    uncertain, hits, unsure = set(), {c['id']: set() for c in local}, {c['id']: {} for c in local}
     base = {'phase': 'index_page', 'candidates': [wire_candidate(c, c['id']) for c in local]}
     pages = list(pack_rows(client, 'linking_scan', base, 'ledger', index_fragments(concepts, representatives, refs)))
     progress['index_pages_current'] = len(pages)
@@ -166,22 +166,29 @@ def resolve_group(group, concepts, representatives, client, progress):
         allowed = {c['id'] for c in page['ledger']}
         for item in rows:
             ident, ref = item['candidate_id'], item['group_id']
-            if item['ambiguous']:
-                uncertain.add(ident)
-            elif ref in allowed:
+            if ref in allowed:
                 cid = reverse[ref]
-                if (item['canonical_name'], item['category']) != (concepts[cid]['name'], concepts[cid]['category']):
+                if item['category'] != concepts[cid]['category'] or item['canonical_name'].casefold() != concepts[cid]['name'].casefold():
                     uncertain.add(ident)
+                elif item['ambiguous']:
+                    unsure[ident][cid] = item  # Matched, but the model was not sure: held under that concept.
                 else:
                     hits[ident].add(cid)
             elif not ref.startswith('new:'):
                 uncertain.add(ident)
+            # new:* means no match on this page, even when flagged; creation can still mark the form ambiguous.
     results, pairs, new = {}, [], []
     for c in local:
-        if c['id'] in uncertain or len(hits[c['id']]) > 1:
+        matched = hits[c['id']] | set(unsure[c['id']])
+        if c['id'] in uncertain or len(matched) > 1:
             results[c['id']] = abstain(c, 'Index pages contain conflicting, unknown or uncertain matches; reviewer association required.')
         elif hits[c['id']]:
             pairs.append((c, next(iter(hits[c['id']]))))
+        elif unsure[c['id']]:
+            cid, item = next(iter(unsure[c['id']].items()))
+            results[c['id']] = {**item, 'group_id': cid, 'canonical_name': concepts[cid]['name'], 'ambiguous': True, 'hold': 'match',
+                                'reason': f"Matched to existing concept '{concepts[cid]['name']}' on the index, but the model was uncertain; "
+                                          'review each occurrence. ' + item['reason']}
         else:
             new.append(c)
     results.update(verify_pairs(pairs, concepts, representatives, refs, client, progress))

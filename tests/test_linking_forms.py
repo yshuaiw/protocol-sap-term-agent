@@ -62,6 +62,24 @@ def test_uncertain_evidence_check_keeps_matched_concept_with_unresolved_occurren
     assert 'different meanings' not in result[0]['reason']
 
 
+def test_index_page_uncertainty_holds_under_the_named_concept_or_falls_through_to_creation():
+    concepts, reps = ledger(1)
+    unit = form_units([occurrence('Study end date', 's1'), occurrence('SED', 's2')])
+    phases = []
+    def reply(p):
+        phases.append(p['phase'])
+        if p['phase'] == 'index_page':
+            # The model names L1 for the first form but is unsure; the second is "related, not on this page".
+            return {'assignments': [assignment(c, p['ledger'][0]['id'] if c['text'] == 'Study end date' else 'new:none',
+                                               'Target group' if c['text'] == 'Study end date' else c['text'], True)
+                                    for c in p['candidates']]}
+        return {'assignments': [assignment(c, 'new:' + c['text'], c['text']) for c in p['candidates']]}
+    held, created = resolve_group(unit, concepts, reps, client_for(reply), {})
+    assert held['group_id'] == 'concept-0' and held['hold'] == 'match' and 'on the index' in held['reason']
+    assert created['group_id'] == 'new:SED' and not created['ambiguous']
+    assert phases == ['index_page', 'new_groups']  # No evidence check for a held match; the unmatched form is created.
+
+
 def test_identical_spellings_merge_with_diverse_contexts():
     items = [occurrence('CAB LA', 'p1'), occurrence('CAB LA', 'p1b'), occurrence('CAB LA', 'p7', page=7),
              occurrence('CAB LA', 's3', role='SAP', page=3), occurrence('cab la', 'lower'),
