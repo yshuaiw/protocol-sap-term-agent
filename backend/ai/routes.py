@@ -32,6 +32,10 @@ class AuditRequest(RunRequest):
     export_id: str
 
 
+class ExplanationRequest(RunRequest):
+    concept_ids: list[str] | None = Field(default=None, min_length=1, max_length=50)
+
+
 def new_client(pid=None):
     from .. import main
     cache = main.store.folder(pid) / 'ai-cache' if pid else None
@@ -68,15 +72,13 @@ def generate(pid: str, request: RunRequest):
             raise ModelError('No readable native or visually transcribed content was produced.')
         if run['coverage_gaps']:
             run['status'] = 'completed_with_gaps'
-        run['explanations'] = supplement(working, client)
-        if run['explanations']['status'] == 'partial' or any(run['explanations']['counts'][s] for s in ('not_found', 'conflict')):
-            run['status'] = 'completed_with_gaps'
+        # Sourced explanations are on demand per concept; the register keeps discovery's definition and source.
         run.update(finished=now(), calls=list(client.records), http_attempts=client.http_attempts)
         working.setdefault('ai_runs', []).append(run)
         working['plans'] = []
         with LOCK:
             main.guard(main.load(pid), request.revision)
-            return main.store.save(working, 'Generated evidence-validated AI register and semantic links; reviewer confirmation required')
+            return main.store.save(working, 'Generated evidence-validated AI register; supported links active, flagged associations need review')
     except (ValueError, ModelError) as exc:
         run['error'] = str(exc)
         failed_run(pid, run, client)
@@ -84,15 +86,17 @@ def generate(pid: str, request: RunRequest):
 
 
 @router.post('/projects/{pid}/ai/explanations')
-def explanations(pid: str, request: RunRequest):
+def explanations(pid: str, request: ExplanationRequest):
     from .. import main
     with LOCK:
         working = main.load(pid)
         main.guard(working, request.revision)
         if not working['concepts']:
             raise ModelError('Generate or add concepts before supplementing explanations.')
+        if request.concept_ids and not set(request.concept_ids) <= {c['id'] for c in working['concepts']}:
+            raise ModelError('Unknown concept selected for explanation.')
     client = new_client(pid)
-    result = supplement(working, client)
+    result = supplement(working, client, request.concept_ids)
     working.setdefault('ai_runs', []).append({'id': uid(), 'stage': 'explanations', 'status': result['status'],
         'finished': now(), 'configuration': client.settings.provenance(), 'calls': list(client.records), 'explanations': result})
     with LOCK:

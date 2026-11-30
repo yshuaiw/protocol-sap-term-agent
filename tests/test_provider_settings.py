@@ -111,7 +111,7 @@ def test_encoded_credentials_are_rejected_before_history_or_cache(tmp_path):
     with pytest.raises(ModelError, match='credential material'):
         client.complete('discovery', {}, Extraction)
     client.accept()
-    assert not list(tmp_path.iterdir()) and not client.records
+    assert not list(tmp_path.iterdir()) and not [r for r in client.records if not r.get('failed')]
 
 
 def test_invalid_save_is_atomic_and_legacy_secrets_are_not_model_ids(tmp_path, monkeypatch):

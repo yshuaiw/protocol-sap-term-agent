@@ -16,6 +16,18 @@ LEGACY_GROQ_EFFORT = {'discovery': 'low', 'discovery_repair': 'low', 'boundary_s
 REASONING_MODELS = {'groq': ('openai/gpt-oss-20b', 'openai/gpt-oss-120b')}
 
 
+# OpenAI counts the requested max_completion_tokens toward TPM, so its budgets are stage-sized (2x+ the observed
+# maxima in paid runs: discovery 7.2K, explanation 5.6K, linking 3.0K, vision 0.8K). Other providers keep the run cap.
+OPENAI_STAGE_OUTPUT = {'vision': 4096, 'discovery': 12288, 'discovery_repair': 4096, 'linking_scan': 8192,
+                       'linking_verify': 8192, 'linking_create': 8192, 'explanation_scan': 12288, 'explanation_relation': 4096}
+TASK_OUTPUT = {'boundary_scan': 2048, 'boundary_vision': 3072}
+
+
+def output_budget(settings, provider, stage):
+    caps = TASK_OUTPUT | (OPENAI_STAGE_OUTPUT if provider == 'openai' else {})
+    return min(settings.max_output_tokens, caps.get(stage, settings.max_output_tokens))
+
+
 def stage_group(stage):
     if stage in ('vision', 'boundary_vision'):
         return 'vision'

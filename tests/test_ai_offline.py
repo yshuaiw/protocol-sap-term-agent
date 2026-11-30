@@ -181,7 +181,8 @@ def test_ai_api_contract_roundtrip_without_external_calls(app):
     p = response.json()
     assert p['engine'] == 'groq-ai-v1'
     # Identical 'Arm A' spellings are merged into one form, so a single create call groups every occurrence.
-    assert {r['stage'] for r in p['ai_runs'][-1]['calls']} == {'discovery', 'linking_create', 'explanation_scan', 'explanation_relation'}
+    # Sourced explanations are on demand per concept, so generation makes no explanation requests.
+    assert {r['stage'] for r in p['ai_runs'][-1]['calls']} == {'discovery', 'linking_create'}
     assert p['ai_runs'][-1]['chunks_completed'] == p['ai_runs'][-1]['chunks_total']
     assert len(p['mentions']) == 10 and len(p['concepts']) == 1
     cid = p['concepts'][0]['id']
@@ -217,13 +218,20 @@ def test_invalid_model_evidence_never_replaces_register(app, monkeypatch, invali
     assert current['ai_runs'][-1]['status'] == 'failed'
 
 
-def test_model_cannot_override_unconfirmed_permissions(app):
+def test_supported_links_are_active_but_model_cannot_override_reviewer_unresolved(app):
     p = import_pair(app)
     p = app.post(f'/api/projects/{p["id"]}/ai/generate', json={'revision': p['revision']}).json()
+    assert p['concepts'][0]['confirmed'] and p['concepts'][0]['review_origin'] == 'model'
+    assert all(m['status'] == 'confirmed' and m['review_origin'] == 'model' for m in p['mentions'])
+    held = p['mentions'][0]
+    p = app.put(f'/api/projects/{p["id"]}/mentions/{held["id"]}', json={'revision': p['revision'],
+        'concept_id': held['concept_id'], 'status': 'unresolved'}).json()
+    assert next(m for m in p['mentions'] if m['id'] == held['id'])['review_origin'] == 'reviewer'
     response = app.post(f'/api/projects/{p["id"]}/plans', json={'revision': p['revision'],
         'concept_id': p['concepts'][0]['id'], 'mappings': {'Arm A': 'Investigational Arm A'}})
     assert response.status_code == 200
-    assert all(i['proposal'] == 'unresolved' for i in response.json()['plans'][-1]['items'])
+    items = {i['id']: i['proposal'] for i in response.json()['plans'][-1]['items']}
+    assert items.pop(held['id']) == 'unresolved' and items and set(items.values()) == {'update'}
 
 
 def test_natural_request_and_explicit_regeneration_guard(app):
@@ -238,7 +246,7 @@ def test_natural_request_and_explicit_regeneration_guard(app):
     assert blocked.status_code == 400 and 'Confirm registry replacement' in blocked.text
 
 
-def test_visual_route_visits_every_selected_page_without_network(tmp_path):
+def test_visual_route_transcribes_only_textless_pages_without_network(tmp_path):
     from tests.test_workflow import make_pdf
     from backend.input_documents import parse_input
     script = ScriptedGroq()
@@ -249,6 +257,13 @@ def test_visual_route_visits_every_selected_page_without_network(tmp_path):
     doc['source'] = 'a' * 16 + '.pdf'
     (tmp_path / 'inputs').mkdir()
     (tmp_path / 'inputs' / doc['source']).write_bytes(content)
+    run = {}
+    doc['pages'][0]['images'] = 1
+    enrich_visual_text({'documents': [doc]}, tmp_path, client, run)
+    # A page with a text layer is reported, not transcribed (image text is unsupported content).
+    assert run['visual_units_completed'] == 0 and not script.calls
+    assert any('image objects on pages 1 were not transcribed' in gap for gap in run['coverage_gaps'])
+    doc['pages'][0]['words'] = 0  # A scan-like page without a text layer is transcribed.
     run = {}
     enrich_visual_text({'documents': [doc]}, tmp_path, client, run)
     assert run['visual_units_completed'] == 1

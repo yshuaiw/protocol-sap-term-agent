@@ -80,7 +80,7 @@ class OperationMiddleware:
             for message in output:
                 await send(message)
         except Cancelled:
-            await JSONResponse({'detail': 'LLM operation cancelled. No results, history or new cache were saved.', 'cancelled': True})(scope, receive, send)
+            await JSONResponse({'detail': 'LLM operation cancelled. No results or history were saved; responses accepted before cancellation stay cached for a rerun.', 'cancelled': True})(scope, receive, send)
         except HTTPException as exc:
             await JSONResponse({'detail': exc.detail}, exc.status_code)(scope, receive, send)
         except ProjectStateError as exc:

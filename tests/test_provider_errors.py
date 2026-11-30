@@ -29,7 +29,7 @@ def test_provider_rejection_identifies_stage_and_safe_cause(error, expected):
     assert 'PRIVATE DOCUMENT' not in message
     assert 'No rule fallback' in message
     assert len(calls) == (2 if error.get('code') == 'json_validate_failed' else 1)
-    assert not client.records
+    assert not [r for r in client.records if not r.get('failed')]
 
 
 def test_untrusted_provider_content_never_reaches_error_or_cache(tmp_path):
@@ -80,7 +80,7 @@ def test_recovery_rejects_invalid_or_truncated_output_without_cache(tmp_path, co
     with pytest.raises(ModelError, match='truncated' if finish == 'length' else 'schema validation'):
         client.complete('discovery', {}, Extraction)
     client.accept()
-    assert len(requests) == 2 and not client.records and not list(tmp_path.iterdir())
+    assert len(requests) == 2 and not [r for r in client.records if not r.get('failed')] and not list(tmp_path.iterdir())
 
 
 def test_json_object_rejection_is_not_retried_indefinitely():

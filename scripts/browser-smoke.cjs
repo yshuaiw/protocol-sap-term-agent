@@ -36,6 +36,9 @@ const assert = require('node:assert/strict');
   await page.getByLabel('Replace “Arm A” with').fill('Investigational Arm A');
   await page.getByRole('button',{name:'Generate preview'}).click();
   await page.getByRole('heading',{name:'Proposed occurrences'}).waitFor();
+  // Proposed updates start selected; clear them and approve two explicitly to exercise both controls.
+  await page.getByRole('button',{name:/^Select all \d+ updates$/}).waitFor();
+  await page.getByRole('button',{name:'Clear selection'}).click();
   const checks=page.getByRole('checkbox',{name:/Approve/});
   await checks.first().check();
   const sapCheck = page.locator('.proposal').filter({hasText:'SAP · PDF p1'}).getByRole('checkbox').first();await sapCheck.check();

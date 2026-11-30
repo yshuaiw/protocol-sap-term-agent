@@ -182,7 +182,7 @@ def edit_concept(pid: str, cid: str, edit: ConceptEdit):
         if edit.name.strip().casefold() != concept['name'].casefold() and concept['name'] not in aliases:
             aliases.append(concept['name'])
         concept.update(name=edit.name.strip(), category=edit.category, aliases=aliases,
-                       confirmed=edit.confirmed, note=edit.note)
+                       confirmed=edit.confirmed, note=edit.note, review_origin='reviewer')
         rescan(p)
         return store.save(p, f"Corrected registry concept {cid}; document text unchanged")
 
@@ -210,7 +210,7 @@ def edit_mention(pid: str, mid: str, edit: MentionEdit):
         mention = next((m for m in p['mentions'] if m['id'] == mid), None)
         if not mention:
             raise ValueError('Unknown occurrence.')
-        mention.update(concept_id=edit.concept_id, status=edit.status, manual=True)
+        mention.update(concept_id=edit.concept_id, status=edit.status, manual=True, review_origin='reviewer')
         if edit.concept_id not in mention['candidates']:
             mention['candidates'].append(edit.concept_id)
         return store.save(p, f'Corrected occurrence association {mid}; document text unchanged')

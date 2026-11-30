@@ -74,11 +74,14 @@ def evidence_current(claim, documents):
         for e in claim['evidence'])
 
 
-def supplement(project, client):
-    """Read every range that names each concept (or its linked mentions); preserve partial evidence on failure."""
+def supplement(project, client, concept_ids=None):
+    """Read every range that names each selected concept (or its linked mentions); preserve partial evidence on failure.
+
+    concept_ids=None explains every concept; otherwise only the selected ones change."""
     budget = min(max(6000, client.settings.chunk_chars), 40000)
-    packets, unsourced = source_packets(project, budget, client.settings.chunk_units)
-    state = {c['id']: {'claims': [], 'issues': [], 'missing_reasons': [], 'scanned': 0, 'total': 0} for c in project['concepts']}
+    selected = [c for c in project['concepts'] if concept_ids is None or c['id'] in set(concept_ids)]
+    packets, unsourced = source_packets({**project, 'concepts': selected}, budget, client.settings.chunk_units)
+    state = {c['id']: {'claims': [], 'issues': [], 'missing_reasons': [], 'scanned': 0, 'total': 0} for c in selected}
     for concepts, _ in packets:
         for c in concepts:
             state[c['id']]['total'] += 1
@@ -113,7 +116,9 @@ def supplement(project, client):
         outcomes = run_units(client, packets, scan, label='Explanation packets')
     except ModelError as exc:  # Fatal (credentials/quota/budget) or every packet failed: nothing further is sent.
         all_complete = False
-        outcomes = [(None, str(exc))] * len(packets)
+        # Packets that finished before the stop keep their validated results; the rest report the stop reason.
+        partial = getattr(exc, 'partial_outcomes', None) or [None] * len(packets)
+        outcomes = [o or (None, str(exc)) for o in partial]
     for (rows, error), (concepts, _) in zip(outcomes, packets):
         if error:
             all_complete = False
@@ -131,7 +136,7 @@ def supplement(project, client):
                     target['claims'].append(claim)
 
     reviews = []
-    for concept in project['concepts']:
+    for concept in selected:
         check()
         result = state[concept['id']]
         complete = result['scanned'] == result['total'] and not result['issues']
@@ -160,7 +165,8 @@ def supplement(project, client):
         related = run_units(client, reviews, relate, label='Relationship reviews') if reviews else []
     except ModelError as exc:
         all_complete = False
-        related = [(None, str(exc))] * len(reviews)
+        partial = getattr(exc, 'partial_outcomes', None) or [None] * len(reviews)
+        related = [o or (None, str(exc)) for o in partial]
     for (concept, _), (relationship, error) in zip(reviews, related):
         result = state[concept['id']]
         if error:
@@ -170,13 +176,13 @@ def supplement(project, client):
         else:
             result.update(relationship)
 
-    for concept in project['concepts']:
+    for concept in selected:
         result = state[concept['id']]
         complete = result.pop('complete')
         result['status'] = ('conflict' if result['relationship'] == 'conflict' else
                             'needs_review' if result['claims'] else 'not_found') if complete else 'partial'
         concept['explanation'] = result
-    counts = {key: sum(c['explanation']['status'] == key for c in project['concepts'])
+    counts = {key: sum(c['explanation']['status'] == key for c in selected)
               for key in ('needs_review', 'conflict', 'not_found', 'partial')}
     return {'status': 'completed' if all_complete and not counts['partial'] else 'partial', 'counts': counts,
             'requests_planned': len(packets), 'unsourced_concepts': len(unsourced),

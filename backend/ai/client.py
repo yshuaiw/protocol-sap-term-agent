@@ -1,6 +1,8 @@
 """Bounded provider requests. Never expose vendor error bodies, keys or raw HTTP exceptions."""
+import contextlib
 import copy
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -11,7 +13,7 @@ from pydantic import ValidationError
 from .config import Settings
 from .providers import PROVIDERS, ADAPTER_VERSION, request_spec, response_content
 from .diagnostics import rejected_output_summary
-from .throughput_policy import legacy_effort, requested_effort
+from .throughput_policy import legacy_effort, output_budget, requested_effort
 
 from .prompts import SYSTEM, TASKS
 from .request_limits import REQUEST_LIMITER
@@ -19,6 +21,9 @@ from .cache_identity import CacheIdentity
 from .response_errors import OutputError, ModelError, provider_error, rejects_reasoning, retry_delay  # noqa: F401 (re-exported)
 from ..operations import CURRENT, check, wait
 
+
+
+IMAGE_TOKENS = 3000
 
 
 class ModelClient:
@@ -82,7 +87,7 @@ class ModelClient:
                 return None
             raise ModelError('Model payload is too large. Reduce batch size; content was not silently truncated.')
         simulation = isinstance(self.transport, httpx.MockTransport)
-        prompt_version = {'discovery': 'discovery-v5-explicit-terms', 'linking': 'linking-v2-compact-refs',
+        prompt_version = {'discovery': 'discovery-v6-focused-labels', 'linking': 'linking-v2-compact-refs',
                           'explanation_scan': 'explanation-v2-occurrences'}.get(stage, 'prompt-v1')
         if stage in ('linking_scan', 'linking_verify', 'linking_create'):
             prompt_version = 'linking-v4-merged-forms'
@@ -106,7 +111,7 @@ class ModelClient:
         if cache_only:
             return None
         prompt = SYSTEM + '\nTASK: ' + TASKS[stage] + '\nJSON schema: ' + json.dumps(schema.model_json_schema())
-        output_tokens = min(settings.max_output_tokens, {'boundary_scan': 2048, 'boundary_vision': 3072}.get(stage, settings.max_output_tokens))
+        output_tokens = output_budget(settings, provider, stage)
         path, headers, body, format_name = request_spec(provider, model, key, stage, prompt, text,
                                                       schema.model_json_schema(), output_tokens, images, pdf)
         body.pop('reasoning_effort', None)
@@ -123,85 +128,99 @@ class ModelClient:
         # ~3 characters per token for text/JSON, media by encoded size. OpenAI counts the requested output maximum
         # toward TPM; elsewhere reserve a modest output share and raise it to reported usage after the response.
         reserved_output = output_tokens if provider == 'openai' else min(output_tokens, 1024)
-        estimate = (len(prompt) + len(text) + sum(len(u) for u in images or []) + len(pdf or '')) // 3 + reserved_output
+        # A rendered page costs ~1-3K tokens however large its base64 encoding is (run 0b780bba: 2.6K median).
+        estimate = (len(prompt) + len(text) + len(pdf or '')) // 3 + IMAGE_TOKENS * len(images or []) + reserved_output
         ticket = {}
         rejected_outputs = []
-        with httpx.Client(base_url=PROVIDERS[provider]['base'], timeout=90, trust_env=False,
-                          transport=self.transport, follow_redirects=False) as client:
-            # Each format permits two rate waits totaling <=60s, one format recovery and one server retry.
-            while True:
-                if self.limiter is not None:
-                    rate_waited_seconds += self.limiter.acquire(provider, model, rpm, tpm, estimate, ticket)
-                check()
-                with self._budget:
-                    if self.http_attempts >= settings.max_calls:
-                        raise ModelError(f'Per-run HTTP attempt budget reached ({settings.max_calls}); cache hits are free. Increase Run budgets for the next operation. No partial run was marked complete.', fatal=True)
-                    self.http_attempts += 1
-                request_attempts += 1
-                try:
-                    response = client.post(path, headers=headers, json=body)
-                except httpx.HTTPError:
-                    check()
-                    raise ModelError(PROVIDERS[provider]['name'] + ' network/timeout error. Credentials and provider response bodies are withheld.') from None
-                check()
-                if response.status_code == 429 and rate_retries < 2:
-                    delay = retry_delay(response)
-                    if rate_waited + delay > 60:
-                        raise ModelError('Provider rate-limit wait budget exceeded; no further request sent or account upgrade attempted.')
-                    rate_retries += 1
-                    rate_waited += delay
-                    if self.limiter is not None:
-                        self.limiter.defer(provider, model, delay)
-                    else:
-                        wait(delay)
-                    continue
-                if 'reasoning_effort' in body and not reasoning_recovery and rejects_reasoning(response):
-                    body.pop('reasoning_effort')  # This model keeps its default; the record says so.
-                    reasoning_recovery = True
-                    continue
-                if response.status_code in (500, 502, 503) and not transient_retry:
-                    transient_retry = True
-                    wait(retry_delay(response))
-                    continue
-                if response.status_code == 400 and strict and not format_recovery:
-                    try:
-                        error = response.json().get('error', {})
-                    except (ValueError, AttributeError):
-                        error = {}
-                    if isinstance(error, dict) and error.get('code') == 'json_validate_failed':
-                        rejected_outputs.append(rejected_output_summary(error, schema))
-                        # Same model, full input and schema prompt. Local/evidence validation still mandatory.
-                        body['response_format'] = {'type': 'json_object'}
-                        format_recovery = True
-                        rate_retries, rate_waited = 0, 0
-                        continue
-                if response.status_code != 200:
-                    error = provider_error(response, stage, model, key, schema, provider)
-                    if format_recovery:
-                        raise ModelError(str(error) + ' JSON format recovery was attempted once. Earlier rejected output analysis: '
-                                         + json.dumps(rejected_outputs) + '.')
-                    raise error
-                break
+        status = None
         try:
-            data = response.json()
-            content, usage = response_content(provider, data)
-            if any(secret and secret in content for secret in (settings.api_key, settings.visual_key())):
-                raise ModelError('Model output contained credential material and was rejected; contents withheld.')
-            result = schema.model_validate_json(content)
-            self.check_credentials(result)
-        except OutputError as exc:
-            raise ModelError(f'{PROVIDERS[provider]["name"]} response {exc}; stage={stage}; output budget={output_tokens} tokens. No partial response or rule fallback was accepted.') from None
-        except ValidationError:
+            with httpx.Client(base_url=PROVIDERS[provider]['base'], timeout=90, trust_env=False,
+                              transport=self.transport, follow_redirects=False) as client:
+                # Each format permits two rate waits totaling <=60s, one format recovery and one server retry.
+                while True:
+                    if self.limiter is not None:
+                        rate_waited_seconds += self.limiter.acquire(provider, model, rpm, tpm, estimate, ticket)
+                    check()
+                    with self._budget:
+                        if self.http_attempts >= settings.max_calls:
+                            raise ModelError(f'Per-run HTTP attempt budget reached ({settings.max_calls}); cache hits are free. Increase Run budgets for the next operation. No partial run was marked complete.', fatal=True)
+                        self.http_attempts += 1
+                    request_attempts += 1
+                    try:
+                        response = client.post(path, headers=headers, json=body)
+                        status = response.status_code
+                    except httpx.HTTPError:
+                        check()
+                        raise ModelError(PROVIDERS[provider]['name'] + ' network/timeout error. Credentials and provider response bodies are withheld.') from None
+                    check()
+                    if response.status_code == 429 and rate_retries < 2:
+                        delay = retry_delay(response)
+                        if rate_waited + delay > 60:
+                            raise ModelError('Provider rate-limit wait budget exceeded; no further request sent or account upgrade attempted.')
+                        rate_retries += 1
+                        rate_waited += delay
+                        if self.limiter is not None:
+                            self.limiter.defer(provider, model, delay)
+                        else:
+                            wait(delay)
+                        continue
+                    if 'reasoning_effort' in body and not reasoning_recovery and rejects_reasoning(response):
+                        body.pop('reasoning_effort')  # This model keeps its default; the record says so.
+                        reasoning_recovery = True
+                        continue
+                    if response.status_code in (500, 502, 503) and not transient_retry:
+                        transient_retry = True
+                        wait(retry_delay(response))
+                        continue
+                    if response.status_code == 400 and strict and not format_recovery:
+                        try:
+                            error = response.json().get('error', {})
+                        except (ValueError, AttributeError):
+                            error = {}
+                        if isinstance(error, dict) and error.get('code') == 'json_validate_failed':
+                            rejected_outputs.append(rejected_output_summary(error, schema))
+                            # Same model, full input and schema prompt. Local/evidence validation still mandatory.
+                            body['response_format'] = {'type': 'json_object'}
+                            format_recovery = True
+                            rate_retries, rate_waited = 0, 0
+                            continue
+                    if response.status_code != 200:
+                        error = provider_error(response, stage, model, key, schema, provider)
+                        if format_recovery:
+                            raise ModelError(str(error) + ' JSON format recovery was attempted once. Earlier rejected output analysis: '
+                                             + json.dumps(rejected_outputs) + '.')
+                        raise error
+                    break
             try:
-                json.loads(content)
-                reason = 'failed schema validation'
-            except (ValueError, TypeError):
-                reason = 'contained invalid JSON'
-            raise ModelError(f'{PROVIDERS[provider]["name"]} response {reason}; stage={stage}; output budget={output_tokens} tokens. Provider content withheld; no partial response or rule fallback was accepted.') from None
-        except ModelError:
+                data = response.json()
+                content, usage = response_content(provider, data)
+                if any(secret and secret in content for secret in (settings.api_key, settings.visual_key())):
+                    raise ModelError('Model output contained credential material and was rejected; contents withheld.')
+                result = schema.model_validate_json(content)
+                self.check_credentials(result)
+            except OutputError as exc:
+                raise ModelError(f'{PROVIDERS[provider]["name"]} response {exc}; stage={stage}; output budget={output_tokens} tokens. No partial response or rule fallback was accepted.') from None
+            except ValidationError:
+                try:
+                    json.loads(content)
+                    reason = 'failed schema validation'
+                except (ValueError, TypeError):
+                    reason = 'contained invalid JSON'
+                raise ModelError(f'{PROVIDERS[provider]["name"]} response {reason}; stage={stage}; output budget={output_tokens} tokens. Provider content withheld; no partial response or rule fallback was accepted.') from None
+            except ModelError:
+                raise
+            except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+                raise ModelError(f'Malformed provider response; stage={stage}. Provider content withheld; no partial response or rule fallback was accepted.') from None
+        except ModelError as exc:
+            if status == 429:
+                exc.retryable = False  # The in-call waits already ran; an immediate unit retry would only add attempts.
+            if request_attempts:
+                self._record({'stage': stage, 'provider': provider, 'model': model, 'configuration': settings.provenance(),
+                              'request_hash': digest, 'cached': False, 'failed': True, 'usage': {}, 'simulation': simulation,
+                              'error': str(exc)[:300], 'http_status': status, 'request_attempts': request_attempts,
+                              'rate_wait_seconds': round(rate_waited_seconds, 3), 'estimated_tokens': estimate,
+                              'elapsed_seconds': round(time.monotonic() - started, 3)})
             raise
-        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
-            raise ModelError(f'Malformed provider response; stage={stage}. Provider content withheld; no partial response or rule fallback was accepted.') from None
         if self.limiter is not None:
             self.limiter.settle(ticket, usage.get('total_tokens'))
         self._record({'stage': stage, 'provider': provider, 'model': model, 'configuration': settings.provenance(), 'request_hash': digest, 'cached': False,
@@ -227,16 +246,28 @@ class ModelClient:
         if self._pending_cache:
             cache, payload = self._pending_cache
             operation = CURRENT.get()
-            if operation:
-                operation.cache[cache] = payload
-                self._pending_cache = None
-                return
-            try:
-                cache.parent.mkdir(exist_ok=True)
-            except FileNotFoundError:
-                raise ModelError('The model cache directory no longer exists. No deleted project was recreated.') from None
-            cache.write_text(payload, encoding='utf-8')
+            # Accepted responses persist immediately so an interrupted or cancelled run resumes from cache.
+            # The operation lock orders this write against cancel(): nothing is written once cancellation began.
+            with operation.lock if operation else _NO_LOCK:
+                check()
+                write_cache(cache, payload)
             self._pending_cache = None
+
+
+_NO_LOCK = contextlib.nullcontext()
+
+
+def write_cache(cache, payload):
+    """Atomic write; never recreates a deleted project folder (no parents=True)."""
+    if cache.exists():
+        return
+    try:
+        cache.parent.mkdir(exist_ok=True)
+        temp = cache.with_suffix(f'.{threading.get_ident()}.tmp')
+        temp.write_text(payload, encoding='utf-8')
+        os.replace(temp, cache)
+    except FileNotFoundError:
+        raise ModelError('The model cache directory no longer exists. No deleted project was recreated.') from None
 
 
 # Compatibility for existing local scripts; all application calls use the common client.

@@ -62,9 +62,10 @@ def test_context_quotes_distinguish_repeated_terms_and_model_concepts(tmp_path):
     assert [m['start'] for m in p['mentions']] == [0, text.rindex('Arm A')]
     assert len(seen) == 1 and seen[0]['occurrences'] == 2
     assert 'Historical Arm A received placebo.' in seen[0]['other_contexts'][0]['context']
-    assert len(p['concepts']) == 2
-    assert p['mentions'][0]['concept_id'] != p['mentions'][1]['concept_id']
-    assert all(m['model_link_status'] == 'ambiguous' for m in p['mentions'])
+    # A flagged form stays one concept; every occurrence is unresolved for reviewer association.
+    assert len(p['concepts']) == 1 and not p['concepts'][0]['confirmed']
+    assert p['mentions'][0]['concept_id'] == p['mentions'][1]['concept_id']
+    assert all(m['model_link_status'] == 'ambiguous' and m['status'] == 'unresolved' for m in p['mentions'])
 
 
 @pytest.mark.parametrize(('text', 'proposal', 'error'), [

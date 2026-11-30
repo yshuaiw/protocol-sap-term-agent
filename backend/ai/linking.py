@@ -52,11 +52,10 @@ def accepted(client, stage, payload, progress):
     return rows
 
 
-def abstain(c, reason, keep_together=True):
-    """Program-made abstention keeps a merged form together; the reviewer may split it."""
+def abstain(c, reason):
+    """Abstention keeps a merged form as one concept; its occurrences await reviewer association."""
     return dict(candidate_id=c['id'], group_id='new:uncertain-' + c['id'], canonical_name=c['canonical_name'],
-                category=c['category'], definition=c['definition'], reason=reason[:1500], ambiguous=True,
-                keep_together=keep_together)
+                category=c['category'], definition=c['definition'], reason=reason[:1500], ambiguous=True)
 
 
 def form_units(candidates):
@@ -100,7 +99,7 @@ def verify_pairs(pairs, concepts, representatives, refs, client, progress):
     for group in groups:
         base = base_for(group)
         valid = {c['id']: True for c, _ in group}
-        latest, flagged = {}, set()
+        latest = {}
         unique = {}
         for c, cid in group:
             for row in [*source_rows(c, c['id']), *source_rows(representatives[cid], refs[cid])]:
@@ -114,8 +113,6 @@ def verify_pairs(pairs, concepts, representatives, refs, client, progress):
         for rows, _ in outcomes:
             for item in rows:
                 cid = next(cid for c, cid in group if c['id'] == item['candidate_id'])
-                if item['ambiguous']:
-                    flagged.add(item['candidate_id'])
                 if (item['ambiguous'] or item['group_id'] != refs[cid] or
                         (item['canonical_name'], item['category']) != (concepts[cid]['name'], concepts[cid]['category'])):
                     valid[item['candidate_id']] = False
@@ -123,7 +120,7 @@ def verify_pairs(pairs, concepts, representatives, refs, client, progress):
         bump(progress, 'evidence_requests', len(packets))
         for c, _ in group:
             results[c['id']] = latest[c['id']] if valid[c['id']] else abstain(
-                c, 'Conflicting or insufficient full-source evidence; reviewer association required.', c['id'] not in flagged)
+                c, 'Conflicting or insufficient full-source evidence; reviewer association required.')
     return results
 
 
@@ -132,7 +129,7 @@ def resolve_group(group, concepts, representatives, client, progress):
     reverse = {v: k for k, v in refs.items()}
     local = [{**c, 'id': f'C{i+1}'} for i, c in enumerate(group)]
     original = {c['id']: group[i]['id'] for i, c in enumerate(local)}
-    uncertain, flagged, hits = set(), set(), {c['id']: set() for c in local}
+    uncertain, hits = set(), {c['id']: set() for c in local}
     base = {'phase': 'index_page', 'candidates': [wire_candidate(c, c['id']) for c in local]}
     pages = list(pack_rows(client, 'linking_scan', base, 'ledger', index_fragments(concepts, representatives, refs)))
     progress['index_pages_current'] = len(pages)
@@ -150,7 +147,6 @@ def resolve_group(group, concepts, representatives, client, progress):
             ident, ref = item['candidate_id'], item['group_id']
             if item['ambiguous']:
                 uncertain.add(ident)
-                flagged.add(ident)
             elif ref in allowed:
                 cid = reverse[ref]
                 if (item['canonical_name'], item['category']) != (concepts[cid]['name'], concepts[cid]['category']):
@@ -162,8 +158,7 @@ def resolve_group(group, concepts, representatives, client, progress):
     results, pairs, new = {}, [], []
     for c in local:
         if c['id'] in uncertain or len(hits[c['id']]) > 1:
-            results[c['id']] = abstain(c, 'Index pages contain conflicting, unknown or uncertain matches; reviewer association required.',
-                                       c['id'] not in flagged)
+            results[c['id']] = abstain(c, 'Index pages contain conflicting, unknown or uncertain matches; reviewer association required.')
         elif hits[c['id']]:
             pairs.append((c, next(iter(hits[c['id']]))))
         else:
@@ -190,7 +185,8 @@ def legacy_payload(group, ledger):
 
 def mention_for(c, cid, item, client):
     return {k: c[k] for k in ('id', 'doc_id', 'role', 'page', 'region', 'block_id', 'start', 'end', 'text', 'context', 'evidence_kind')} | {
-        'concept_id': cid, 'candidates': [cid], 'status': 'unresolved', 'manual': False,
+        'concept_id': cid, 'candidates': [cid], 'status': 'unresolved' if item['ambiguous'] else 'confirmed', 'manual': False,
+        'review_origin': 'model',
         'model_link_status': 'ambiguous' if item['ambiguous'] else 'supported', 'model_reason': item['reason'], 'origin': client.settings.provider}
 
 
@@ -238,7 +234,6 @@ def link_registry(project, candidates, client, run):
             unit = unit_map[item['candidate_id']]
             members = unit.get('members', [unit])
             raw = item['group_id']
-            split = item['ambiguous'] and not item.get('keep_together')
             if item['ambiguous']:
                 cid = stable_id('ambiguous', item['candidate_id'])
             elif raw in concepts:
@@ -253,20 +248,22 @@ def link_registry(project, candidates, client, run):
                 cid = stable_id('link-conflict', item['candidate_id'])
                 item = {**item, 'ambiguous': True, 'reason': 'Model group ID conflicts with its name/category; kept separate for reviewer association. ' + item['reason']}
                 run.setdefault('linking_conflicts', []).append(item['candidate_id'])
-            if split and len(members) > 1:
-                # The model saw conflicting contexts for one spelling: every occurrence goes to review separately.
-                item = {**item, 'reason': 'Identical spelling with possibly different meanings; each occurrence needs reviewer association. ' + item['reason']}
+            if item['ambiguous'] and len(members) > 1:
+                # One concept per form (not per occurrence); every occurrence is listed for reviewer association.
+                item = {**item, 'reason': 'Identical spelling may carry different meanings; review each listed occurrence. ' + item['reason']}
             for c in members:
-                target = stable_id('ambiguous', c['id']) if split and len(members) > 1 else cid
-                concepts.setdefault(target, {'id': target, 'name': item['canonical_name'], 'category': item['category'],
-                    'definition': item['definition'], 'aliases': [], 'confirmed': False,
+                # Supported model links are active by default (review_origin=model); flagged ones await a reviewer.
+                concepts.setdefault(cid, {'id': cid, 'name': item['canonical_name'], 'category': item['category'],
+                    'definition': item['definition'], 'aliases': [], 'confirmed': not item['ambiguous'], 'review_origin': 'model',
                     'evidence': f"{c['role']} {c['page']}: {c['context']}",
-                    'note': 'Model grouping is uncertain; reviewer association required.' if item['ambiguous'] else 'Model-supported proposal; human evidence review is required.',
+                    'definition_source': {k: c[k] for k in ('doc_id', 'role', 'page', 'region', 'block_id', 'start', 'end')},
+                    'note': 'Model grouping is uncertain; reviewer association required.' if item['ambiguous'] else
+                            'Model-accepted concept; active for renames until a reviewer changes it.',
                     'origin': client.settings.provider})
-                representatives.setdefault(target, unit if target == cid else c)
-                if c['text'] != concepts[target]['name'] and c['text'] not in concepts[target]['aliases']:
-                    concepts[target]['aliases'].append(c['text'])
-                mentions.append(mention_for(c, target, item, client))
+                representatives.setdefault(cid, unit)
+                if c['text'] != concepts[cid]['name'] and c['text'] not in concepts[cid]['aliases']:
+                    concepts[cid]['aliases'].append(c['text'])
+                mentions.append(mention_for(c, cid, item, client))
         ledger = [{k: c[k] for k in ('id', 'name', 'category', 'definition', 'aliases', 'evidence')} for c in concepts.values()]
         client.accept()
         progress['candidates_completed'] += sum(len(u.get('members', [u])) for u in group)

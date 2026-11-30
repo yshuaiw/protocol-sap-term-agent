@@ -86,7 +86,7 @@ def rescan(project):
             cid = item['candidates'][0] if unique else None
             item.update(concept_id=cid, status='confirmed' if unique and confirmed[cid] else 'unresolved', manual=False)
         if old:
-            for name in ('model_link_status', 'model_reason', 'origin', 'evidence_kind'):
+            for name in ('model_link_status', 'model_reason', 'origin', 'evidence_kind', 'review_origin'):
                 if name in old:
                     item[name] = old[name]
         result.append(item)

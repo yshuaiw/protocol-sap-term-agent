@@ -73,7 +73,7 @@ def test_failed_attempts_and_retries_use_budget():
     client = ModelClient(Settings(api_key='fixture-key', max_calls=1), httpx.MockTransport(reply))
     with pytest.raises(ModelError, match='HTTP attempt'):
         client.complete('discovery', {}, Extraction)
-    assert len(requests) == 1 and not client.records
+    assert len(requests) == 1 and not [r for r in client.records if not r.get('failed')]
 
 
 def test_default_budget_processes_more_than_500_new_requests():
@@ -107,7 +107,7 @@ def test_legacy_cache_survives_budget_raise_without_rewriting(tmp_path):
     cache = tmp_path / 'ai-cache'
     cache.mkdir()
     identity = ['discovery', 'groq', 'openai/gpt-oss-20b', old, Extraction.model_json_schema(), {'part': 1},
-                [], None, 'discovery-v5-explicit-terms', True, ADAPTER_VERSION]
+                [], None, 'discovery-v6-focused-labels', True, ADAPTER_VERSION]
     digest = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     existing = cache / (digest + '.json')
     existing.write_text('{"mentions":[]}')
@@ -129,4 +129,4 @@ def test_safe_output_failure_reason(content, finish, reason):
         client.complete('discovery', {}, Extraction)
     assert reason in str(exc.value) and 'discovery' in str(exc.value)
     assert 'PRIVATE SOURCE' not in str(exc.value) and 'fixture-key' not in str(exc.value)
-    assert not client.records
+    assert not [r for r in client.records if not r.get('failed')]

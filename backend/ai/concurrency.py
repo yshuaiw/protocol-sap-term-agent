@@ -27,7 +27,7 @@ def with_retries(client, work):
             return work()
         except ModelError as exc:
             client._pending_cache = None  # An unaccepted response from this attempt is discarded.
-            if exc.fatal or attempt + 1 == attempts:
+            if exc.fatal or not getattr(exc, 'retryable', True) or attempt + 1 == attempts:
                 raise
 
 
@@ -86,7 +86,12 @@ def run_units(client, items, work, progress=None, isolate=True, retry=True, labe
             for future in futures:
                 future.result()
     if failures:
-        raise next((f for f in failures if isinstance(f, Cancelled)), failures[0])
+        failure = next((f for f in failures if isinstance(f, Cancelled)), failures[0])
+        if isinstance(failure, ModelError):
+            # Callers may keep units that finished before the stop (None = not run or stopped).
+            failure.partial_outcomes = [(r, str(e) if e is not None else None) if (r, e) != (None, None) else None
+                                        for r, e in (o or (None, None) for o in outcomes)]
+        raise failure
     if items and all(error is not None for _, error in outcomes):
         raise outcomes[0][1]
     return [(result, str(error) if error is not None else None) for result, error in outcomes]

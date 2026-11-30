@@ -28,18 +28,12 @@ These are application starting values, not provider capacity, cost or quality cl
   - A failed explanation packet marks only its concepts as partial.
 
   The run ends `completed_with_gaps`. Rerunning retries only the unprocessed work, because accepted results are cached. If every batch of a stage fails, the run fails as before.
-- **Merged identical spellings.** Before linking, exact case-sensitive identical spellings across both documents become one form, and one decision applies to every occurrence. The model sees the first occurrence plus up to four more contexts, preferring the other document, then other pages. If the model flags the form as ambiguous (different populations, doses, timepoints, versions or abbreviation collisions), every occurrence becomes a separate reviewer item. Program-detected conflicts (unknown references, competing index matches) keep the form together for the reviewer to split. Limitation: the context check sees at most five occurrences, not every one.
-- **Explanations from occurrences.** Each concept reads every selected range that names it or an alias (word-bounded, case-insensitive) or that holds one of its linked mentions. Blocks shorter than 200 characters also bring their neighbours, so split table cells and wrapped abbreviation lists are covered. Up to six concepts share a request. A concept with more material is paged alone, and every range is still sent. A concept never named in the selection is reported as not found without a model call. Known limit: a description that names neither the term nor any alias, for example only "this group", is not retrieved.
+- **Merged identical spellings.** Before linking, exact case-sensitive identical spellings across both documents become one form, and one decision applies to every occurrence. The model sees the first occurrence plus up to four more contexts, preferring the other document, then other pages. If the model flags the form as ambiguous (different populations, doses, timepoints, versions or abbreviation collisions), or the program detects a conflict, the form stays one concept and all its occurrences are unresolved for reviewer association ([focused mode](focused-mode.md)). Limitation: the context check sees at most five occurrences, not every one.
+- **Explanations from occurrences** (on demand per concept since focused mode). Each concept reads every selected range that names it or an alias (word-bounded, case-insensitive) or that holds one of its linked mentions. Blocks shorter than 200 characters also bring their neighbours, so split table cells and wrapped abbreviation lists are covered. Up to six concepts share a request. A concept with more material is paged alone, and every range is still sent. A concept never named in the selection is reported as not found without a model call. Known limit: a description that names neither the term nor any alias, for example only "this group", is not retrieved.
 
 ## Reusing earlier paid results
 
-Accepted caches are reused only for byte-identical requests. To reuse discovery and visual results from runs made before this change, set:
-
-- Text blocks per discovery batch to **8**
-- Characters per discovery batch to **7,000**
-- Visual transcription and term discovery reasoning to **Model default**
-
-Linking and explanation prompts changed, so those stages make new requests either way. Concurrency, retries, TPM, RPM and run budgets never affect cache identity.
+Accepted caches are reused only for byte-identical requests. Focused mode changed the discovery prompt, so discovery results from earlier runs are not reused. Concurrency, retries, TPM, RPM and run budgets never affect cache identity. Accepted responses are written to `ai-cache` immediately, so an interrupted or cancelled run resumes from them.
 
 ## Verification boundaries
 

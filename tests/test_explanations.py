@@ -119,13 +119,17 @@ def test_invalid_claim_visible_partial_keeps_other_valid_evidence():
     assert result['status']=='partial' and len(result['claims'])==1 and result['issues']
 
 
-def test_automatic_explanations_existing_button_review_and_stale_source(tmp_path,monkeypatch):
+def test_on_demand_explanations_review_and_stale_source(tmp_path,monkeypatch):
     monkeypatch.setattr(main,'store',Store(tmp_path/'projects'))
     monkeypatch.setattr(routes,'new_client',lambda pid=None:fake_client())
     with TestClient(main.app) as app:
         p=import_pair(app);path=f"/api/projects/{p['id']}"
         p=app.post(path+'/ai/generate',json={'revision':p['revision']}).json()
-        assert p['concepts'] and p['concepts'][0]['explanation']['claims']
+        # Generation keeps discovery's definition and its source; sourced explanations wait for a request.
+        assert p['concepts'] and 'explanation' not in p['concepts'][0] and p['concepts'][0]['definition_source']['block_id']
+        assert app.post(path+'/ai/explanations',json={'revision':p['revision'],'concept_ids':['unknown']}).status_code==400
+        p=app.post(path+'/ai/explanations',json={'revision':p['revision'],'concept_ids':[p['concepts'][0]['id']]}).json()
+        assert p['concepts'][0]['explanation']['claims']
         cid=p['concepts'][0]['id'];first=p['concepts'][0]['explanation']['claims'][0]
         reviewed=app.put(path+'/explanations/'+cid,json={'revision':p['revision'],'claim_id':first['id'],
             'decision':'accepted','note':'Checked source meaning.'})
@@ -141,7 +145,7 @@ def test_automatic_explanations_existing_button_review_and_stale_source(tmp_path
         assert app.put(path+'/explanations/'+cid,json={'revision':p['revision'],'claim_id':first['id'], 'decision':'accepted'}).status_code==400
 
 
-def test_explanation_failure_preserves_new_registry(tmp_path,monkeypatch):
+def test_explanation_failure_preserves_registry(tmp_path,monkeypatch):
     monkeypatch.setattr(main,'store',Store(tmp_path/'projects'))
     fixture=ScriptedGroq()
     def respond(request):
@@ -153,9 +157,9 @@ def test_explanation_failure_preserves_new_registry(tmp_path,monkeypatch):
         response=app.post(f"/api/projects/{p['id']}/ai/generate",json={'revision':p['revision']})
         assert response.status_code==200
         p=response.json()
-        assert len(p['mentions'])==10 and p['concepts']
-        assert p['ai_runs'][-1]['status']=='completed_with_gaps'
-        assert p['concepts'][0]['explanation']['status']=='partial'
+        assert len(p['mentions'])==10 and p['concepts'] and p['ai_runs'][-1]['status']=='completed'
+        p=app.post(f"/api/projects/{p['id']}/ai/explanations",json={'revision':p['revision']}).json()
+        assert len(p['mentions'])==10 and p['concepts'][0]['explanation']['status']=='partial'
 
 
 def test_synthesis_can_cite_multiple_selected_documents_without_becoming_verified_fact():

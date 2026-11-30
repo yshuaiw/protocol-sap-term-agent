@@ -12,6 +12,21 @@ from .schemas import VisionResult
 from ..docx_input import read_package
 
 
+TEXTLESS_WORDS = 30  # Pages with fewer extracted words (e.g. scans with only a running header) get visual transcription.
+
+
+def textless(page):
+    return page['words'] < TEXTLESS_WORDS
+
+
+def report_images(doc, pages, run):
+    """Image text on pages with a text layer is reported as unsupported content, not transcribed."""
+    listed = [str(p['page']) for p in pages if p['images'] and not textless(p)]
+    if listed:
+        run['coverage_gaps'].append(f"{doc['role']}: image objects on pages {', '.join(listed)} were not transcribed; "
+                                    'any image text there is unsupported content and needs source review.')
+
+
 def media_url(raw, mime):
     return 'data:' + mime + ';base64,' + base64.b64encode(raw).decode()
 
@@ -54,23 +69,21 @@ def enrich_visual_text(project, folder, client, run):
                 if source.stat().st_size > 15 * 1024 * 1024:
                     raise ModelError('Original PDF exceeds the native-route 15 MiB limit. Select page-image mode explicitly.', fatal=True)
                 raw = source.read_bytes()
-                for page in doc['pages']:
+                report_images(doc, doc['pages'], run)
+                for page in filter(textless, doc['pages']):
                     units.append((doc, str(page['page']), page['page'], lambda raw=raw: raw, 'application/pdf', True))
                 continue
             render, close = page_renderer(source)
             closers.append(close)
-            for page in doc['pages']:
+            report_images(doc, doc['pages'], run)
+            for page in filter(textless, doc['pages']):
                 units.append((doc, str(page['page']), page['page'], lambda n=page['page'], r=render: r(n), 'image/png', True))
         else:
             package = read_package((folder / 'inputs' / doc['source']).read_bytes())
-            for name, raw in package.items():
-                if not name.startswith('word/media/'):
-                    continue
-                mime = 'image/png' if raw.startswith(b'\x89PNG') else 'image/jpeg' if raw.startswith(b'\xff\xd8') else None
-                if client.settings.pdf_mode == 'text' or not mime:
+            # DOCX always has a text layer: embedded images are reported as unsupported content, not transcribed.
+            for name in package:
+                if name.startswith('word/media/'):
                     run['coverage_gaps'].append(f"{doc['role']}: embedded {name} was retained but not visually interpreted.")
-                    continue
-                units.append((doc, name, 1, lambda raw=raw: raw, mime, False))
             for warning in doc['warnings']:
                 if 'Embedded charts/objects' in warning or 'Equations or alternate-content' in warning:
                     run['coverage_gaps'].append(f"{doc['role']}: {warning}")

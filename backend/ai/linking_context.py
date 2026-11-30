@@ -1,6 +1,7 @@
 """Bound complete text request envelopes; retain originals through program-owned ranges."""
 import json
 
+from .throughput_policy import output_budget
 from .client import ModelError
 from .prompts import SYSTEM, TASKS
 from .providers import request_spec
@@ -17,7 +18,8 @@ def budget(client):
 def request_size(client, stage, payload):
     prompt = SYSTEM + '\nTASK: ' + TASKS[stage] + '\nJSON schema: ' + json.dumps(Links.model_json_schema())
     _, _, body, _ = request_spec(client.settings.provider, client.settings.model, '', stage, prompt,
-                                json.dumps(payload, ensure_ascii=False), Links.model_json_schema(), client.settings.max_output_tokens)
+                                json.dumps(payload, ensure_ascii=False), Links.model_json_schema(),
+                                output_budget(client.settings, client.settings.provider, stage))
     return len(json.dumps(body, ensure_ascii=False))
 
 

@@ -31,8 +31,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
       await page.getByRole('button',{name:'Generate AI register and links'}).click();
     }
     async function saved(){await page.getByRole('status').filter({hasText:'AI run saved'}).waitFor();}
+    // Sourced explanations are on demand per concept since focused mode.
+    async function explain(){await page.getByRole('button',{name:'Generate sourced explanation',exact:true}).click();}
+    async function explained(){await page.getByRole('status').filter({hasText:'Sourced explanation saved'}).waitFor();}
     await control({mode:'conflict'});
-    let p=await create('conflict');await generate();await saved();
+    let p=await create('conflict');await generate();await saved();await explain();await explained();
     await page.getByText('Conflicting explanations — decision required',{exact:true}).waitFor();
     assert.ok(await page.getByRole('link',{name:'View explanation source',exact:true}).count()>=2);
     await page.locator('.explanations').scrollIntoViewIfNeeded();await shot('01-sourced-conflict');await page.locator('.explanations').screenshot({path:path.join(out,'10-explanation-panel-desktop.png')});
@@ -46,19 +49,19 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
     await page.reload();await page.locator(`[data-project-id="${p.id}"] .project-item`).click();
     await page.getByRole('heading',{name:'Explanation and supporting sources'}).waitFor();
     assert.equal((await api('/workflow-fixture')).calls.length,count,'Opening a project must not call a model');
-    await page.getByRole('button',{name:'Supplement / update explanations'}).click();
+    await page.getByRole('button',{name:'Update explanations for all concepts'}).click();
     await page.getByRole('status').filter({hasText:'Explanation update saved'}).waitFor();
     await page.setViewportSize({width:390,height:844});await page.locator('.explanations').scrollIntoViewIfNeeded();
     await shot('03-mobile-explanations');await page.locator('.explanations').screenshot({path:path.join(out,'11-explanation-panel-mobile.png')});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await page.setViewportSize({width:1440,height:1000});
-    await control({mode:'partial'});p=await create('partial');await generate();await saved();
+    await control({mode:'partial'});p=await create('partial');await generate();await saved();await explain();await explained();
     await page.getByText('Partially completed',{exact:true}).waitFor();assert.ok((await api('/projects/'+p.id)).concepts.length);
     await page.locator('.explanations').scrollIntoViewIfNeeded();await shot('04-partial-register-retained');
-    await control({mode:'missing'});p=await create('missing');await generate();await saved();
+    await control({mode:'missing'});p=await create('missing');await generate();await saved();await explain();await explained();
     await page.getByText('No supported explanation found',{exact:true}).waitFor();
     await page.locator('.explanations').scrollIntoViewIfNeeded();await shot('05-no-definition-evidence');
-    await control({delay_stage:'explanation_scan',delay:7});p=await create('cancel');
-    const original=await api('/projects/'+p.id);await generate();
+    p=await create('cancel');await generate();await saved();await control({delay_stage:'explanation_scan',delay:7});
+    const original=await api('/projects/'+p.id);await explain();
     await page.getByRole('button',{name:'Cancel LLM operation',exact:true}).waitFor();
     await until(async()=>(await api('/operations')).some(o=>o.stage==='explanation_scan'));
     await page.reload();await page.getByRole('button',{name:'Cancel LLM operation',exact:true}).waitFor();
@@ -67,10 +70,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
     await page.getByRole('button',{name:'Cancelling…',exact:true}).waitFor();await shot('07-cancellation-pending');
     await until(async()=>(await api('/operations')).length===0);
     const cancelled=await api('/projects/'+p.id);
-    assert.deepEqual(cancelled,original,'Cancelled generation leaves the project and history unchanged');
+    assert.deepEqual(cancelled,original,'Cancelled explanation leaves the project and history unchanged');
     assert.equal((await api('/workflow-fixture')).calls.filter(s=>s==='explanation_relation').length,0,'No late next-stage calls');
     await page.locator(`[data-project-id="${p.id}"] .project-item`).click();
-    await generate();await page.getByRole('button',{name:'Cancel LLM operation',exact:true}).waitFor();
+    await explain();await page.getByRole('button',{name:'Cancel LLM operation',exact:true}).waitFor();
     await until(async()=>(await api('/operations')).some(o=>o.stage==='explanation_scan'));
     await page.locator(`[data-project-id="${p.id}"] .project-delete-trigger`).click();
     await page.getByRole('button',{name:'Cancel tasks and permanently delete',exact:true}).waitFor();await shot('08-cancel-delete-confirmation');

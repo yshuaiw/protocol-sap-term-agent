@@ -6,17 +6,20 @@ import {sourceSlice} from './sourceText';
 export function ExplanationActions({project,run,busy}) {
   const latest=project.ai_runs?.filter(r=>r.explanations).at(-1)?.explanations;
   return <section className="explanation-actions"><h2>Document-sourced explanations</h2>
-    <p>New AI registers include explanation proposals. Existing projects update only when you request it. Every assertion needs source review; external knowledge is not used to fill gaps.</p>
+    <p>Registers keep the discovery definition and its source. Sourced explanations read every range that names a concept, so run them per concept from its details; updating all concepts can take many requests on long documents. Every assertion needs source review; external knowledge is not used to fill gaps.</p>
     {latest&&<p>Last explanation update: {latest.status} · {Object.entries(latest.counts).map(([k,v])=>`${k.replaceAll('_',' ')}: ${v}`).join(' · ')}</p>}
-    <button disabled={busy||!project.concepts.length} onClick={()=>run(()=>api(projectPath(project)+'/ai/explanations','POST',{revision:project.revision}),'Explanation update saved. Review sources, conflicts and incomplete items.')}>Supplement / update explanations</button>
+    <button disabled={busy||!project.concepts.length} onClick={()=>run(()=>api(projectPath(project)+'/ai/explanations','POST',{revision:project.revision}),'Explanation update saved. Review sources, conflicts and incomplete items.')}>Update explanations for all concepts</button>
   </section>;
 }
 
 export function Explanations({project,concept,run,busy}) {
   const explanation=concept.explanation;
+  const source=concept.definition_source,sourceDoc=source&&project.documents.find(d=>d.id===source.doc_id);
   return <section className="explanations"><h2>Explanation and supporting sources</h2>
-    {!explanation&&<p>{concept.definition?'Legacy model suggestion — unverified.':'No sourced explanation yet.'}</p>}
+    {!explanation&&<p>{concept.definition?'Discovery definition (model suggestion, unverified).':'No sourced explanation yet.'}</p>}
     {concept.definition&&!explanation&&<blockquote>{concept.definition}</blockquote>}
+    {source&&!explanation&&<p className="muted">First occurrence: {source.role} · {sourceDoc?.format==='docx'?'DOCX':'PDF p'+source.page} · {source.region} · <a href={downloadPath(project,`/documents/${source.doc_id}/source`)+`#page=${source.page}`} target="_blank" rel="noreferrer">View source</a></p>}
+    <button disabled={busy} onClick={()=>run(()=>api(projectPath(project)+'/ai/explanations','POST',{revision:project.revision,concept_ids:[concept.id]}),'Sourced explanation saved for this concept. Review each claim against its source.')}>{explanation?'Update sourced explanation':'Generate sourced explanation'}</button>
     {explanation&&<>
       <p><strong>{({needs_review:'Needs evidence review',conflict:'Conflicting explanations — decision required',partial:'Partially completed',not_found:'No supported explanation found'})[explanation.status]||explanation.status}</strong></p>
       <p>{explanation.reason}</p>

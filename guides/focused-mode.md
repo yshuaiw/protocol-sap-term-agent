@@ -1,0 +1,38 @@
+# Focused mode
+
+The first paid long-document run with the throughput changes (HPTN 084, 230 + 71 pages) took 4 h 41 min and about $35. It stopped at the 10,000-attempt budget with every explanation partial. Comparing the pipeline with proposal 05 showed several steps that were stricter than the evaluation needs, and these steps also inflated the work left for reviewers. Focused mode keeps what the evaluation measures and drops the rest from batch processing.
+
+## What stays
+
+- Exact Unicode anchors for every occurrence, evidence for model links, and separate handling of ambiguous mentions.
+- Deterministic patches applied only to approved occurrences, a reparse of every export, retained originals and project history.
+- Full-region coverage (body, tables, headers, footers, footnotes) and explicit reports for anything not processed.
+
+## What changed
+
+| Area | Before | Focused mode |
+|---|---|---|
+| `label` scope | Any label-like term; adverse-event names and lab analytes leaked in | Only objects the documents define or name: abbreviation-list entries, analysis populations, substudies, study steps, group names and terms the documents explicitly define |
+| Ambiguous spelling | Every occurrence became its own concept (one run: TDF/FTC → 187 concepts) | One concept per spelling; its occurrences stay **unresolved** for reviewer association |
+| Model links | Every link waited for human confirmation | Supported links are **model-accepted** and active for renames. Flagged, conflicting and unknown associations need a reviewer. Any reviewer edit records `review_origin: reviewer` |
+| Rename approval | Each row ticked individually | Proposed updates start selected; the reviewer clears rejections, decides unresolved rows in the register and approves the batch once |
+| Explanations | Full occurrence scan for every concept during generation | Generation keeps discovery's definition and its first source location. **Generate sourced explanation** runs the scan for one concept; the bulk button remains for small projects |
+| Visual transcription | Every PDF page sent to the visual model | Only pages with fewer than 30 extracted words, such as scans. Images on other pages are listed in coverage gaps as unsupported content. DOCX media is reported, not transcribed |
+| Cancellation | Accepted responses stayed in memory and were discarded on cancel | Accepted responses are written to `ai-cache` immediately and atomically. A cancelled run still saves no project result or history, but a rerun reuses the cached work |
+
+The evaluation baseline is a separate plain API tool that calls the same model with the same inputs. Agent-like products such as ChatGPT desktop or Antigravity are not identical-input baselines.
+
+## Run hygiene
+
+- Every failed HTTP attempt sequence now leaves a `failed: true` call record with the stage, a sanitized error, the HTTP status, attempts, wait and elapsed time. The paid run above had about 6,200 unrecorded failed attempts.
+- A 429 that persists after the in-call waits is not retried again by the unit. One unit therefore makes at most 3 attempts instead of 9; the failure is isolated as unprocessed, and a rerun resumes it from cache.
+- A fatal stop (budget, credentials, quota) keeps explanation packets that already finished instead of marking every concept partial.
+- OpenAI counts the requested output maximum toward TPM, so OpenAI requests use stage-sized output budgets: discovery and explanation 12,288; linking 8,192; vision, repair and relation 4,096. These are at least twice the observed maxima. Rendered pages are estimated at 3,000 tokens each instead of by base64 length. Other providers keep the run output cap.
+
+## Cache compatibility
+
+The discovery prompt changed (`discovery-v6-focused-labels`), so earlier discovery caches are not reused. Linking prompts and explanation prompts are unchanged; their caches remain valid for identical requests.
+
+## Verification boundaries
+
+Covered by `tests/test_focused_mode.py`, `tests/test_cancellation.py` (cancel keeps accepted cache only, rerun resumes), `tests/test_linking_forms.py`, `tests/test_discovery_anchors.py`, `tests/test_explanations.py` and `tests/test_ai_offline.py` (text-less page routing, model-accepted links, reviewer override). A manual browser pass against `scripts/serve-workflow-fixture.py` confirmed the model-accepted labels, the needs-review filter, per-concept explanations and preselected rename updates. The Playwright scripts were updated but not run, because Playwright is not installed on this machine. None of this measures recall, label precision or real-provider time and cost; that needs a live run on the evaluation pairs.

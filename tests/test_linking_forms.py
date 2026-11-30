@@ -64,19 +64,20 @@ def test_one_decision_applies_to_every_occurrence_of_a_merged_form():
     assert len(cab) == 1 and run['linking_progress']['forms_total'] == 2
 
 
-def test_model_flagged_merged_form_is_split_but_program_abstention_keeps_it_together():
+def test_flagged_or_conflicting_merged_form_stays_one_concept_with_unresolved_occurrences():
     items = [occurrence('Step 2', 'a', page=1), occurrence('Step 2', 'b', role='SAP', page=9)]
     project = {'id': 'fixture'}
     flagged = client_for(lambda p: {'assignments': [assignment(c, 'new:step', 'Step 2', ambiguous=True) for c in p['candidates']]})
     link_registry(project, items, flagged, {})
-    assert len({m['concept_id'] for m in project['mentions']}) == 2
-    assert all('different meanings' in m['model_reason'] for m in project['mentions'])
+    assert len(project['concepts']) == 1 and not project['concepts'][0]['confirmed']
+    assert len({m['concept_id'] for m in project['mentions']}) == 1
+    assert all(m['status'] == 'unresolved' and 'different meanings' in m['model_reason'] for m in project['mentions'])
     concepts, reps = ledger(1)
     unit = form_units(items)[0]
-    # An unknown ledger reference is a program-detected problem, not the model saying the contexts differ.
+    # An unknown ledger reference is a program-detected problem; the form is held for review, never merged.
     conflicted = client_for(lambda p: {'assignments': [assignment(c, 'L999', 'Target group') for c in p['candidates']]})
     result = resolve_group([unit], concepts, reps, conflicted, {})
-    assert result[0]['ambiguous'] and result[0]['keep_together']
+    assert result[0]['ambiguous'] and result[0]['group_id'].startswith('new:uncertain-')
 
 
 def test_failed_group_is_isolated_after_retries(tmp_path):

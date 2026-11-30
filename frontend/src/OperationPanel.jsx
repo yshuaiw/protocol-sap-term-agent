@@ -31,7 +31,7 @@ export function OperationPanel({onSettled,onActivity}) {
       const result=await api('/operations/cancel','POST',{ids:[op.id]});
       if(result.accepted[op.id]){
         requested.current.add(op.id);setOperations(old=>old.map(o=>o.id===op.id?{...o,status:'cancelling'}:o));
-        setNotice('Cancellation requested. Waiting for local work to stop and discard new results/cache.');
+        setNotice('Cancellation requested. Waiting for local work to stop; responses accepted so far stay cached for a rerun.');
       }else setNotice('Cancellation was not accepted: the operation finished or is saving. Reload to check its result.');
     }catch(e){setError(e.message);}
   }

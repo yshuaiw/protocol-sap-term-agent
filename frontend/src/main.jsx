@@ -31,7 +31,7 @@ function App() {
     setBusy(true); setError(''); setNotice('');
     try {const result = await action(); if (result?.documents) {setProject(result); setImporting(false);} await refresh(); if(success)setNotice(success); return result;}
     catch(e) {
-      if(e.cancelled)setNotice('LLM operation cancelled; no new results, history or cache saved.');
+      if(e.cancelled)setNotice('LLM operation cancelled; no results or history saved. Accepted responses stay cached, so a rerun resumes.');
       else setError(e.message);
       if(project&&!e.cancelled){try{setProject(await api(projectPath(project)));}catch(loadError){if(loadError.status===404)setProject(null);}}
       try{await refresh();}catch{}

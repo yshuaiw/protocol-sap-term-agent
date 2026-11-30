@@ -64,7 +64,7 @@ def test_safe_failure_never_calls_other_provider(provider, failure):
     with pytest.raises(ModelError) as exc:
         client.complete('discovery', {}, Extraction)
     assert 'fixture-private-key' not in str(exc.value)
-    assert len(requests) == 1 and not client.records
+    assert len(requests) == 1 and not [r for r in client.records if not r.get('failed')]
 
 
 @pytest.mark.parametrize('provider', ['google', 'openai', 'anthropic', 'groq', 'qwen', 'kimi'])

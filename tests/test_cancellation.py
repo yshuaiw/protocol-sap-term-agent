@@ -26,8 +26,7 @@ def app(tmp_path, monkeypatch):
     assert not OPERATIONS.active()
 
 
-@pytest.mark.parametrize('stop_at', ['linking', 'explanation_scan'])
-def test_cancel_discards_partial_cache_register_history_and_late_response(app, monkeypatch, stop_at):
+def test_cancel_keeps_accepted_cache_only_and_rerun_resumes(app, monkeypatch):
     project = import_pair(app)
     folder = main.store.folder(project['id'])
     (folder / 'ai-cache').mkdir()
@@ -35,11 +34,13 @@ def test_cancel_discards_partial_cache_register_history_and_late_response(app, m
     before = snapshot(folder)
     entered, release = threading.Event(), threading.Event()
     fixture, posted = ScriptedGroq(), []
-    def delayed(request):
+    def stage_of(request):
         payload = json.loads(json.loads(request.content)['messages'][1]['content'])
-        stage = 'explanation_scan' if 'explanation_targets' in payload else 'linking' if 'ledger' in payload else 'discovery'
+        return 'linking' if 'candidates' in payload else 'discovery'
+    def delayed(request):
+        stage = stage_of(request)
         posted.append(stage)
-        if stage == stop_at:
+        if stage == 'linking':
             entered.set()
             assert release.wait(5)
         return fixture(request)
@@ -50,9 +51,7 @@ def test_cancel_discards_partial_cache_register_history_and_late_response(app, m
             assert entered.wait(5)
             active = app.get('/api/operations').json()
             assert len(active) == 1 and active[0]['project_id'] == project['id']
-            # A different/refreshed client can discover the operation without restarting it.
             assert app.get(f"/api/projects/{project['id']}").json()['revision'] == project['revision']
-            assert snapshot(folder) == before
             assert app.post('/api/operations/cancel', json={'ids': [active[0]['id']]}).json()['accepted'][active[0]['id']]
             assert app.get('/api/operations').json()[0]['status'] == 'cancelling'
             release.set()
@@ -60,9 +59,24 @@ def test_cancel_discards_partial_cache_register_history_and_late_response(app, m
         finally:
             release.set()
         assert response.status_code == 200 and response.json()['cancelled']
-        assert snapshot(folder) == before
+        after = snapshot(folder)
+        # No project record, history or register changes; only accepted discovery responses were cached.
+        assert {k: v for k, v in after.items() if not k.startswith('ai-cache/')} == \
+               {k: v for k, v in before.items() if not k.startswith('ai-cache/')}
+        added = set(after) - set(before)
+        assert after['ai-cache/existing.json'] == before['ai-cache/existing.json']
+        assert all(k.startswith('ai-cache/') and k.endswith('.json') for k in added)
+        assert len(added) == posted.count('discovery') > 0  # The late linking response was never cached.
         assert not app.get('/api/operations').json()
         assert app.post('/api/operations/cancel', json={'ids': [active[0]['id']]}).json()['accepted'][active[0]['id']] is False
+        rerun = []
+        def counting(request):
+            rerun.append(stage_of(request))
+            return fixture(request)
+        monkeypatch.setattr(routes, 'new_client', lambda pid=None: fake_client(counting, cache_dir=folder / 'ai-cache'))
+        result = app.post(f"/api/projects/{project['id']}/ai/generate", json={'revision': project['revision']})
+        assert result.status_code == 200 and result.json()['concepts']
+        assert 'discovery' not in rerun and rerun  # Accepted discovery is reused; only the unfinished stage is sent.
 
 
 def test_cancel_delete_waits_then_removes_and_never_resurrects(app, monkeypatch):
