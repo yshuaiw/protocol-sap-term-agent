@@ -6,7 +6,7 @@ import {sourceSlice} from './sourceText';
 export function ExplanationActions({project,run,busy}) {
   const latest=project.ai_runs?.filter(r=>r.explanations).at(-1)?.explanations;
   return <section className="explanation-actions"><h2>Document-sourced explanations</h2>
-    <p>Registers keep the discovery definition and its source. Sourced explanations read every range that names a concept, so run them per concept from its details; updating all concepts can take many requests on long documents. Every assertion needs source review; external knowledge is not used to fill gaps.</p>
+    <p>Run sourced explanations per concept from its details; updating all can take many requests on long documents. Every assertion needs source review.</p>
     {latest&&<p>Last explanation update: {latest.status} · {Object.entries(latest.counts).map(([k,v])=>`${k.replaceAll('_',' ')}: ${v}`).join(' · ')}</p>}
     <button disabled={busy||!project.concepts.length} onClick={()=>run(()=>api(projectPath(project)+'/ai/explanations','POST',{revision:project.revision}),'Explanation update saved. Review sources, conflicts and incomplete items.')}>Update explanations for all concepts</button>
   </section>;
@@ -25,7 +25,7 @@ export function Explanations({project,concept,run,busy}) {
       <p>{explanation.reason}</p>
       {explanation.relationship==='complementary'&&<p>Model proposes complementary details; sources are combined below without replacing their individual claims.</p>}
       {explanation.relationship==='uncertain'&&<p>Compatibility is uncertain. Keep explanations separate until reviewed.</p>}
-      <p className="muted">Source ranges checked: {explanation.scanned}/{explanation.total}. Exact quotations establish location, not semantic correctness. Model transcriptions need comparison with the original.</p>
+      <p className="muted">Source ranges checked: {explanation.scanned}/{explanation.total}.</p>
       {explanation.issues?.map((issue,i)=><p role="status" className="callout" key={i}>{issue}</p>)}
       {!explanation.claims.length&&<p>No evidence-backed claims retained. Do not substitute the legacy model suggestion for a sourced explanation.</p>}
       {!explanation.claims.length&&explanation.missing_reasons?.map((reason,i)=><p className="muted" key={i}>{reason}</p>)}

@@ -36,7 +36,7 @@ export function ThroughputSettings({config, busy, onSave}) {
           onChange={e => setDraft({...draft, reasoning: {...draft.reasoning, [stage]: e.target.value}})}>
           {EFFORTS.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
         </select></label>)}
-      <p className="muted">Sent only to OpenAI and Groq GPT-OSS models; other providers keep their defaults. A model that rejects the field is retried once without it. Lower effort is faster and cheaper but may miss harder aliases. "Model default" keeps earlier cached results reusable.</p>
+      <p className="muted">Sent only to OpenAI and Groq GPT-OSS models. Lower effort is faster and cheaper but may miss harder aliases.</p>
     </fieldset>
     <div className="actions"><button className="primary" disabled={busy || !valid}>Save throughput settings</button>
       <button type="button" disabled={busy} onClick={() => onSave(config.throughput_defaults)}>Use default throughput</button></div>

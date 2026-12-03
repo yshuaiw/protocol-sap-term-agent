@@ -21,7 +21,7 @@ export function ApiSettings({onClose}) {
     setDraft({...draft, [field]: id, [modelField]: config.providers[id][modelField === 'model' ? 'model' : 'vision_model']});
   }
   return <div className="api-settings">
-    <div className="section-header"><div><h1>API settings</h1><p className="muted">Saved on this computer. Each operation keeps the configuration it started with.</p></div><button onClick={onClose}>Back to workspace</button></div>
+    <div className="section-header"><div><h1>API settings</h1><p className="muted">Saved on this computer.</p></div><button onClick={onClose}>Back to workspace</button></div>
     {error && <p className="alert error" role="alert">{error}</p>}
     {notice && <p className="alert success" role="status">{notice}</p>}
     {config && draft && <>
@@ -46,7 +46,7 @@ export function ApiSettings({onClose}) {
           <option value="native" disabled={!config.providers[draft.vision_provider]?.native_pdf}>Text + original PDF</option>
         </select></label>
         {draft.pdf_mode === 'native' && <p className="callout">The original PDF is sent once per selected page, with that page as the transcription target. Other pages in the original file are also sent. Limit: 15 MiB per original. This can use substantially more tokens. Model page attribution remains unverified.</p>}
-        <p className="muted">Model IDs are editable examples, not verified availability or prices. Confirm model capabilities and account access with your provider. Text-only mode reports image coverage gaps. DOCX is read locally; embedded images use the visual provider.</p>
+        <p className="muted">Model IDs are editable examples; confirm availability and prices with your provider. Text-only mode reports image coverage gaps. DOCX is read locally; embedded images use the visual provider.</p>
         <p>Credential, quota, model-access and budget errors stop the operation. Other failed batches are retried as configured below, then listed as unprocessed; rerunning retries only those (accepted batches are cached). Switch providers here and start a new operation manually. Cross-provider resume is not supported.</p>
         <button className="primary" disabled={busy}>Save task settings</button>
       </form>
@@ -65,7 +65,7 @@ export function ApiSettings({onClose}) {
           <div className="actions"><button className="primary" disabled={busy || key.length < 8}>{config.providers[credentialProvider].key_configured ? 'Replace key' : 'Save key'}</button>
             <button type="button" disabled={busy || !config.providers[credentialProvider].key_configured} onClick={()=>change(()=>api(`/ai/credentials/${credentialProvider}`, 'DELETE'), 'Key deleted from managed settings. Legacy file/environment fallback is disabled for this provider.')}>Delete key</button></div>
         </form>
-        <p className="muted">Groq API.txt and environment keys remain compatible. Deleting a key disables legacy fallback; the original API.txt and environment are retained. Save a new key to re-enable this provider. Keys are entered only in this local page and sent to the local backend.</p>
+        <p className="muted">Groq API.txt and environment keys still work; deleting a key here disables that fallback. Keys entered here go only to the local backend.</p>
       </section>
     </>}
   </div>;

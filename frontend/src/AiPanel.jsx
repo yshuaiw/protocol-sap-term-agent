@@ -11,16 +11,16 @@ export function AiPanel({project, run, busy}) {
   useEffect(() => {reload();}, []);
   const last = project.ai_runs?.filter(r => r.stage === 'registry_generation').at(-1);
   return <section className="ai-panel">
-    <div className="section-header"><div><h2>AI terminology workflow</h2><p className="muted">Current register: {project.engine || 'legacy baseline'}. Discovery and semantic linking require source review.</p></div><button disabled={busy} onClick={reload}>Refresh AI settings</button></div>
+    <div className="section-header"><div><h2>AI terminology workflow</h2><p className="muted">Current register: {project.engine || 'legacy baseline'}.</p></div><button disabled={busy} onClick={reload}>Refresh AI settings</button></div>
     {error && <p role="alert">{error}</p>}
     {config && <>
       <p>Text: {config.provider} · {config.model} · {config.key_configured ? 'Key configured locally' : 'No key configured'}{config.offline ? ' · Model requests disabled' : ''}</p>
       <p>Visual: {config.vision_provider} · {config.vision_model} · {config.vision_key_configured ? 'Key configured locally' : 'No key configured'}</p>
-      {config.rate_defaults ? <p className="muted">App RPM caps: text {config.text_rpm}, visual {config.vision_rpm}. The same provider/model shares one cap. Requests may pause to respect it; edit limits in API settings.</p> : <p className="muted">Restart the backend to load configurable RPM limits.</p>}
-      <p className="muted">Run budgets: {config.max_calls} HTTP attempts; {config.max_output_tokens} output tokens per response. Accepted cache hits use no attempts. Edit budgets in API settings before starting a new operation.</p>
+      {config.rate_defaults ? <p className="muted">App RPM caps: text {config.text_rpm}, visual {config.vision_rpm}. Edit limits in API settings.</p> : <p className="muted">Restart the backend to load configurable RPM limits.</p>}
+      <p className="muted">Run budgets: {config.max_calls} HTTP attempts; {config.max_output_tokens} output tokens per response. Edit budgets in API settings.</p>
       {!config.key_configured && <p className="muted">Open API settings to save a local credential, then refresh settings.</p>}
       <label>PDF and embedded-image processing<select aria-label="Visual processing mode" value={mode} onChange={e => setMode(e.target.value)}><option value="vision" disabled={!config.image_input}>Text + per-page vision ({config.vision_model || 'not configured'})</option><option value="native" disabled={!config.native_pdf}>Text + original PDF (supported visual providers)</option><option value="text">Extracted text only — image coverage may remain incomplete</option></select></label>
-      <p className="muted">Content is sent to the selected providers. Settings are fixed when the operation starts. Failures require a manual switch and a new operation; no automatic fallback or cross-provider resume.</p>
+      <p className="muted">Content is sent to the selected providers. Settings are fixed when the operation starts.</p>
       {mode === 'native' && <p className="callout">The full original PDF is submitted per selected page, including pages outside the selection. Native input is limited to 15 MiB and may use substantially more tokens. Source page attribution requires review.</p>}
       {project.concepts.length > 0 && <label className="checkbox"><input type="checkbox" checked={replace} onChange={e => setReplace(e.target.checked)}/>Replace this register with a new AI run; earlier corrections remain in history.</label>}
       <button className="primary" disabled={busy || !config.key_configured || config.offline || (mode !== 'text' && (!config.vision_key_configured || (mode === 'native' ? !config.native_pdf : !config.image_input))) || (project.concepts.length > 0 && !replace)} onClick={() => run(() => api(`/projects/${project.id}/ai/generate`, 'POST', {revision: project.revision, replace_registry: replace, pdf_mode: mode}), 'AI run saved. Review source evidence and coverage gaps before confirming concepts.')}>Generate AI register and links</button>
