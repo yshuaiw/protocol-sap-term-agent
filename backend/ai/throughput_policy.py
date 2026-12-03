@@ -12,7 +12,7 @@ DEFAULT_THROUGHPUT = {'concurrency': 8, 'retries': 1, 'chunk_chars': 20000, 'chu
 THROUGHPUT_RANGES = {'concurrency': (1, 64), 'retries': (0, 5), 'chunk_chars': (1000, 60000), 'chunk_units': (1, 64),
                      'link_batch_size': (1, 40), 'link_input_chars': (20000, 400000)}
 # Groq GPT-OSS requests historically carried these efforts; equal values keep earlier cache identities.
-LEGACY_GROQ_EFFORT = {'discovery': 'low', 'discovery_repair': 'low', 'boundary_scan': 'low', 'boundary_review': 'medium'}
+LEGACY_GROQ_EFFORT = {'discovery': 'low', 'discovery_repair': 'low'}
 REASONING_MODELS = {'groq': ('openai/gpt-oss-20b', 'openai/gpt-oss-120b')}
 
 
@@ -20,16 +20,15 @@ REASONING_MODELS = {'groq': ('openai/gpt-oss-20b', 'openai/gpt-oss-120b')}
 # maxima in paid runs: discovery 7.2K, explanation 5.6K, linking 3.0K, vision 0.8K). Other providers keep the run cap.
 OPENAI_STAGE_OUTPUT = {'vision': 4096, 'discovery': 12288, 'discovery_repair': 4096, 'linking_scan': 8192,
                        'linking_verify': 8192, 'linking_create': 8192, 'explanation_scan': 12288, 'explanation_relation': 4096}
-TASK_OUTPUT = {'boundary_scan': 2048, 'boundary_vision': 3072}
 
 
 def output_budget(settings, provider, stage):
-    caps = TASK_OUTPUT | (OPENAI_STAGE_OUTPUT if provider == 'openai' else {})
+    caps = OPENAI_STAGE_OUTPUT if provider == 'openai' else {}
     return min(settings.max_output_tokens, caps.get(stage, settings.max_output_tokens))
 
 
 def stage_group(stage):
-    if stage in ('vision', 'boundary_vision'):
+    if stage == 'vision':
         return 'vision'
     if stage.startswith('discovery'):
         return 'discovery'

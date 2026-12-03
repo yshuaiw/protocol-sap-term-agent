@@ -5,18 +5,13 @@ import re
 
 import pdfplumber
 from pypdf import PdfReader
-from .boundary_inventory import pdf_inventory, public_inventory
 
 
-def inspect_pdf(content: bytes, include_boundary_context=False) -> dict:
+def inspect_pdf(content: bytes) -> dict:
     reader = PdfReader(io.BytesIO(content))
     if reader.is_encrypted:
         raise ValueError('Encrypted PDFs are not supported; provide an unlocked copy.')
-    inventory = pdf_inventory(reader)
-    info = public_inventory(inventory)
-    if include_boundary_context:
-        info['_boundary_inventory'] = inventory
-    return info
+    return {'pages': len(reader.pages)}
 
 
 def parse_pdf(content: bytes, role: str, start: int, end: int, name: str) -> dict:

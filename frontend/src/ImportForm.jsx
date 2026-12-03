@@ -1,7 +1,6 @@
 import React, {useRef, useState} from 'react';
 import {api} from './api';
-import {BoundaryReview} from './BoundaryReview';
-import {boundaryNotice, rangesValid} from './boundaryState';
+import {rangesValid} from './boundaryState';
 
 export function ImportForm({run, busy}) {
   const fileInput = useRef(null);
@@ -10,11 +9,10 @@ export function ImportForm({run, busy}) {
   const [name, setName] = useState(''), [selections, setSelections] = useState([]);
   const [note, setNote] = useState(''), [checked, setChecked] = useState(false);
   const [engine, setEngine] = useState('ai');
-  const [suggestionNotice,setSuggestionNotice]=useState('');
   const [nameError, setNameError] = useState('');
   async function choose(event) {
     const selected = Array.from(event.target.files);
-    setFiles(selected); setInfo([]); setSelections([]); setChecked(false);setSuggestionNotice('');
+    setFiles(selected); setInfo([]); setSelections([]); setChecked(false);
     if (!selected.length) return;
     await run(async () => {
       if (selected.length > 2) throw new Error('Choose two independent files or one combined PDF.');
@@ -33,22 +31,6 @@ export function ImportForm({run, busy}) {
   function change(i, key, value) {
     setChecked(false);
     setSelections(old => old.map((s, j) => j === i ? {...s, [key]: Number(value)} : s));
-  }
-  async function suggest() {
-    setSuggestionNotice('');
-    await run(async () => {
-      const details = info.map(({ai_suggestion,model_calls,...local})=>local);
-      setInfo(details);
-      for (const [i,file] of files.entries()) {
-        const data = new FormData(); data.append('file', file);
-        details[i] = await api('/inspect/ai', 'POST', data);
-      }
-      setInfo([...details]);setSuggestionNotice(boundaryNotice(details));
-    });
-  }
-  function useSuggestions(suggestions) {
-    setSelections(old=>old.map(s=>({...s,...suggestions.find(d=>d.role===s.role)})));
-    setChecked(false);
   }
   async function submit(event) {
     event.preventDefault();
@@ -87,10 +69,6 @@ export function ImportForm({run, busy}) {
       {info.length > 0 && <>
         <h2>Review document boundaries</h2>
         <p className="muted">PDF ranges use physical file pages, not printed page numbers. DOCX uses one whole-document unit. A statistics chapter is not automatically a standalone SAP.</p>
-        <p className="muted">AI scans a bounded index of every page, expands candidate context, and uses the selected visual route for unreadable pages when configured. Requests follow the model RPM caps in API settings; a long or scanned file may take several minutes. All ranges remain proposals until you review and apply them.</p>
-        <button type="button" onClick={suggest} disabled={busy}>Ask AI for boundary suggestions</button>
-        {suggestionNotice && <p role="status" className="callout">{suggestionNotice}</p>}
-        <BoundaryReview files={files} info={info} onUse={useSuggestions} busy={busy}/>
         {selections.map((s, i) => <div className="range-row" key={s.role}>
           <strong>{s.role}</strong><label>Source<select value={s.file_index} onChange={e => {
             const index = Number(e.target.value);
@@ -100,13 +78,10 @@ export function ImportForm({run, busy}) {
           <label>First unit<input type="number" min="1" value={s.start} disabled={info[s.file_index].format === 'docx'} onChange={e => change(i, 'start', e.target.value)}/></label>
           <label>Last unit<input type="number" min={s.start} max={info[s.file_index].pages} value={s.end} disabled={info[s.file_index].format === 'docx'} onChange={e => change(i, 'end', e.target.value)}/></label>
         </div>)}
-        {!rangesValid(selections,info) && <p className="callout" role="status">Choose valid, nonoverlapping Protocol and SAP ranges before importing. A combined file initially uses the whole file for both roles; review and apply suggestions or edit the ranges manually.</p>}
-        <label>Version and boundary review note (optional)<textarea value={note} onChange={e => setNote(e.target.value)}/>
-          <span className="muted">Record version details or reasons for the selected ranges if useful.</span>
-        </label>
+        {!rangesValid(selections,info) && <p className="callout" role="status">Choose valid, nonoverlapping Protocol and SAP ranges before importing. A combined file initially uses the whole file for both roles; set each range manually.</p>}
+        <label>Version and boundary review note (optional)<textarea value={note} onChange={e => setNote(e.target.value)}/></label>
         <label>Register workflow<select aria-label="Register workflow" value={engine} onChange={e => setEngine(e.target.value)}><option value="ai">AI generation after import</option><option value="rules">Explicit rule baseline — no AI</option></select></label>
         <label className="checkbox"><input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)}/>I checked independent documents, selected ranges and version compatibility.</label>
-        <div className="callout">Original PDF and DOCX inputs are retained unchanged. Every approved edit is written to a new Word file. Model transcriptions and complex structures still require source review.</div>
         <button className="primary" disabled={busy || !checked || !rangesValid(selections,info)}>Import and save originals</button>
       </>}
     </form>

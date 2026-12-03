@@ -27,7 +27,7 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1 -Offline
 powershell -ExecutionPolicy Bypass -File scripts/start.ps1
 ```
 
-Open **http://127.0.0.1:8765**. Stop the previous server with Ctrl+C before changing mode. Importing files, loading projects and refreshing settings do not call models. **AI register generation, boundary suggestions, request interpretation, AI replacement review and semantic audit** explicitly send relevant document content to the selected providers.
+Open **http://127.0.0.1:8765**. Stop the previous server with Ctrl+C before changing mode. Importing files, loading projects and refreshing settings do not call models. **AI register generation, request interpretation, AI replacement review and semantic audit** explicitly send relevant document content to the selected providers.
 
 Use **Text size → Normal / Large** at the upper right for classroom presentation. Large text applies throughout the workspace, including evidence and dialogs. The choice stays in this browser for this site; switching preserves drafts, approvals and running tasks. It does not call models or change original files, project history, API settings or exported Word text sizes. Long content may wrap and tables may scroll horizontally.
 
@@ -51,9 +51,9 @@ Adapter references: [Groq JSON](https://console.groq.com/docs/structured-outputs
 
 ## Workflow
 
-For combined PDFs, see [boundary review](guides/boundary-review.md): all-page structure indexing, expanded AI review, optional unreadable-page transcription, visible evidence and explicit range application. Empty results are labelled unresolved; an embedded statistics chapter is not an independent SAP.
+For a combined PDF, enter the Protocol and SAP page ranges manually on the import page; they must not overlap. An embedded statistics chapter is not an independent SAP.
 
-1. Import separate Protocol/SAP files: two PDFs, two DOCX files or a mixed pair. A combined **PDF** supports nonoverlapping page ranges. **DOCX imports the whole document**; split combined DOCX documents first. Review titles, versions and optional AI boundary advice; model advice does not certify compatibility.
+1. Import separate Protocol/SAP files: two PDFs, two DOCX files or a mixed pair. A combined **PDF** supports nonoverlapping page ranges. **DOCX imports the whole document**; split combined DOCX documents first. Review titles and versions.
 2. Save originals, then explicitly generate the AI register. Every text block is submitted in bounded discovery batches, followed by semantic linking against a concept ledger. Proposed evidence must match anchored source text. Invalid or missing batch decisions fail the run without replacing the existing register. History retains earlier states.
 3. Review standard names, aliases and occurrence associations. Same spelling does not prove identity. Supported model links are active (**model-accepted**) until you change them; use **Only concepts needing review** to work through flagged, conflicting or unknown associations. Visual transcriptions require individual source comparison before modification. See [focused mode](guides/focused-mode.md).
 4. Select a concept and replacement forms, or ask AI to interpret a natural-language request and review its proposed mappings. The configured text provider reviews update/preserve/unresolved decisions with evidence. Model advice cannot override human-preserved/unconfirmed occurrences, numeric protections or unsupported source regions.

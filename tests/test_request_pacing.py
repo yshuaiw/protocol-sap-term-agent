@@ -37,7 +37,7 @@ def test_all_stages_clients_and_same_text_visual_model_share_quota():
     second = ModelClient(settings, transport=httpx.MockTransport(reply), limiter=gate)
     for client, stage, media in [(first, 'discovery', {}), (second, 'linking', {}),
                                  (first, 'vision', {'images': ['data:image/png;base64,AA==']}),
-                                 (second, 'boundary_scan', {})]:
+                                 (second, 'explanation_scan', {})]:
         client.complete(stage, {}, Extraction, **media)
     assert starts[0] == 0 and all(b - a >= 20 for a, b in zip(starts, starts[1:]))
     assert first.records[-1]['rpm_limit'] == 3 and second.records[-1]['rate_wait_seconds'] >= 20

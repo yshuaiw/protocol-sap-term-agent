@@ -235,29 +235,6 @@ def test_llm_origin_denial_is_403_and_creates_no_operation(app):
     assert response.status_code == 403 and not OPERATIONS.active()
 
 
-def test_preimport_boundary_suggestions_are_cancellable(app, monkeypatch):
-    from tests.test_boundaries import combined_pdf, BoundaryTransport
-    entered, release = threading.Event(), threading.Event()
-    scripted = BoundaryTransport()
-    def delayed(request):
-        entered.set()
-        assert release.wait(5)
-        return scripted(request)
-    monkeypatch.setattr(routes, 'new_client', lambda pid=None: fake_client(delayed))
-    with ThreadPoolExecutor() as pool:
-        future = pool.submit(app.post, '/api/inspect/ai', files={'file':('combined.pdf',combined_pdf(),'application/pdf')})
-        try:
-            assert entered.wait(5)
-            ops = app.get('/api/operations').json()
-            assert len(ops)==1 and ops[0]['project_id'] is None
-            app.post('/api/operations/cancel',json={'ids':[ops[0]['id']]})
-            release.set()
-            assert future.result(5).json()['cancelled']
-        finally:
-            release.set()
-    assert not main.store.list() and not OPERATIONS.active()
-
-
 def test_cancel_during_final_write_reports_success_won(tmp_path):
     store = Store(tmp_path/'projects')
     p = store.create('fixture',[],{},'')

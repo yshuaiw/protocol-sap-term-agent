@@ -8,7 +8,7 @@ Starting caps are Groq 20, Google 4 and other adapters 10 RPM. They are conserva
 
 ## Sending behavior
 
-- One shared gate in the backend covers discovery, repair, linking, vision/native PDF, boundary review, naming review, interpretation and audit. It checks a rolling 60-second request window and spaces starts at approximately `60 / RPM` seconds, with a small safety margin. It replaces the former fixed, boundary-only Google delay.
+- One shared gate in the backend covers discovery, repair, linking, vision/native PDF, naming review, interpretation and audit. It checks a rolling 60-second request window and spaces starts at approximately `60 / RPM` seconds, with a small safety margin. It replaces the former fixed, boundary-only Google delay.
 - Text and visual calls using the same provider/model share one bucket across projects, operations and browser tabs. Different provider/model combinations have independent buckets; a wait never holds the global gate lock. Different aliases that share a provider-side quota pool are not automatically identified as one model.
 - Every actual HTTP attempt consumes a slot, including failed requests and bounded format/server/429 retries. Validated local cache hits consume none. Accepted call records show `rpm_limit` and `rate_wait_seconds` for diagnosis.
 - Settings are copied once per operation. Saving a cap affects new operations, and does not reset recent usage or mutate an active operation. Recently stricter settings may keep a raised cap slower until their request window expires. Changing a key does not reset the bucket.

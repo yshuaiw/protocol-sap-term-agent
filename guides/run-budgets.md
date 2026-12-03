@@ -1,6 +1,6 @@
 # Long-document run budgets
 
-In **API settings → Run budgets**, save the maximum **output tokens per response** and **HTTP attempts per run**. Defaults are **16,384 tokens** and **10,000 attempts**; allowed application ranges are 512–131,072 and 1–1,000,000. A model may support less. These are maximums, not a request to generate that many tokens, but larger budgets can increase usage. Boundary scan/transcription retain smaller task-specific output caps.
+In **API settings → Run budgets**, save the maximum **output tokens per response** and **HTTP attempts per run**. Defaults are **16,384 tokens** and **10,000 attempts**; allowed application ranges are 512–131,072 and 1–1,000,000. A model may support less. These are maximums, not a request to generate that many tokens, but larger budgets can increase usage.
 
 Settings persist privately beside provider/RPM settings and apply to the next operation. Running operations keep their snapshots. Saved UI budgets override the legacy `TERM_AGENT_MAX_OUTPUT_TOKENS` and `TERM_AGENT_MAX_CALLS` environment defaults; those files remain compatible. Updating code requires a backend restart and browser refresh.
 

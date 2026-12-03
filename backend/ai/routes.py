@@ -1,16 +1,13 @@
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
-from starlette.concurrency import run_in_threadpool
 
 from .client import ModelClient, ModelError
 from .config import Settings
 from .review import audit_export, interpret_request
-from .boundaries import suggest_boundaries
 from .vision import enrich_visual_text
 from .workflow import generate_registry
 from .explanations import supplement
-from ..input_documents import inspect_input
 from ..registry import uid
 from ..store import LOCK, now
 
@@ -132,14 +129,3 @@ def semantic_audit(pid: str, request: AuditRequest):
         p.setdefault('semantic_audits', []).append(result)
         return main.store.save(p, 'Saved advisory AI semantic audit; deterministic verification remains separate')
 
-
-@router.post('/inspect/ai')
-async def inspect_with_ai(file: UploadFile = File(...)):
-    from .. import main
-    content = await main.read_upload(file)
-    info = inspect_input(content, include_boundary_context=True)
-    inventory = info.pop('_boundary_inventory')
-    client = new_client()
-    result = await run_in_threadpool(suggest_boundaries, inventory, client, content)
-    return {**info, 'ai_suggestion': result, 'model_calls': client.records,
-            'notice': 'Model suggestion only. Verify independent documents and version compatibility manually.'}

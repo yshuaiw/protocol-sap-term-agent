@@ -39,8 +39,8 @@ class OperationMiddleware:
             return await self.app(scope, receive, send)
         path, method = scope.get('path', ''), scope['method']
         match = re.fullmatch(r'/api/projects/([0-9a-f]{32})/(ai/[a-z-]+|plans)', path)
-        is_llm = method == 'POST' and (path == '/api/inspect/ai' or bool(match))
-        if is_llm and match and match[2] == 'plans':
+        is_llm = method == 'POST' and bool(match)
+        if is_llm and match[2] == 'plans':
             messages = []
             while True:
                 message = await receive()
@@ -65,7 +65,7 @@ class OperationMiddleware:
         op = None
         try:
             local_mutation(Request(scope))
-            op = OPERATIONS.start(match[1] if match else None, match[2] if match else 'boundary suggestions')
+            op = OPERATIONS.start(match[1], match[2])
             token = CURRENT.set(op)
             if op.pid:
                 op.project_name = self.store_getter().load(op.pid)['name']

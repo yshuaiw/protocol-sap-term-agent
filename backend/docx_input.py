@@ -59,11 +59,8 @@ def paragraph_text(paragraph):
 
 def inspect_docx(content):
     package = read_package(content)
-    document = xml(package['word/document.xml'])
-    texts = [paragraph_text(p) for p in document.iter(P)]
-    return {'pages': 1, 'unit_label': 'whole document', 'format': 'docx',
-            'boundary_hints': [{'page': 1, 'evidence': '\n'.join(t for t in texts[:30] if t)[:3000]}],
-            'notice': 'DOCX has no stable PDF page numbers. Import the whole independent document; combined DOCX splitting requires separate source files.'}
+    xml(package['word/document.xml'])
+    return {'pages': 1, 'unit_label': 'whole document', 'format': 'docx'}
 
 
 def parse_docx(content, role, start, end, name):

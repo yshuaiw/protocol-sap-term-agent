@@ -70,9 +70,6 @@ class ScriptedGroq:
             answer = {'segments': [], 'limitations': []}
         else:
             payload = json.loads(data)
-            if payload.get('phase') in ('scan', 'review'):
-                from tests.test_boundaries import BoundaryTransport
-                return BoundaryTransport()(request)
             if 'explanation_targets' in payload:
                 answer = {'concepts': [{'concept_id': target['id'], 'missing_reason': '', 'claims': [
                     {'statement': block['text'], 'kind': 'explicit', 'evidence': [{'block_id': block['block_id'],

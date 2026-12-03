@@ -20,7 +20,6 @@ Hook tests initialize one pristine repository per module and copy its complete f
 | Import, register, approval, new Word, history/transfer | `browser-smoke.cjs` |
 | Provider/model selection and credentials | `browser-settings.cjs` |
 | Project deletion, stale tabs and confirmation | `browser-project-deletion.cjs` |
-| Document-boundary suggestions and source review | `browser-boundaries.cjs` |
 | Model RPM settings | `browser-rpm.cjs` |
 | Bounded linking, progress and accepted cache replay | `browser-linking.cjs` |
 | Cancellation, cancel/delete and sourced explanations | `browser-cancellation-explanations.cjs` |
@@ -50,7 +49,6 @@ Offline tests block external sockets. Scripted responses verify plumbing/evidenc
 | Evidence needed | Script under `scripts/` |
 |---|---|
 | Synthetic PDF-to-register/review/new-Word/bundle workflow | `live-provider-smoke.py` |
-| Combined-document boundary decisions | `live-boundary-smoke.py` |
 | Sourced explanations, missing evidence and conflict | `live-explanations-smoke.py` |
 | Actual HTTP request pacing | `live-rpm-smoke.py` |
 
