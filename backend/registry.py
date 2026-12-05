@@ -15,8 +15,13 @@ def uid():
     return uuid.uuid4().hex
 
 
+def bounded(form):
+    """Regex for one spelling as a whole word; pair it with re.I (short aliases such as "AE" stay word-bounded)."""
+    return r'(?<!\w)' + re.escape(form) + r'(?!\w)'
+
+
 def matches(text, form):
-    return re.finditer(r'(?<!\w)' + re.escape(form) + r'(?!\w)', text, re.I)
+    return re.finditer(bounded(form), text, re.I)
 
 
 def build_registry(project):

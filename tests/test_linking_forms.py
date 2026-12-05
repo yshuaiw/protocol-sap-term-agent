@@ -92,10 +92,6 @@ def test_identical_spellings_merge_with_diverse_contexts():
     assert roles_pages[0] == ('SAP', 3) and len(roles_pages) == 4 and ('Protocol', 7) in roles_pages
 
 
-def merge_everything(p):
-    return {'assignments': [assignment(c, 'new:cab', 'CAB LA', ambiguous=False) for c in p['candidates']]}
-
-
 def test_one_decision_applies_to_every_occurrence_of_a_merged_form():
     items = [occurrence('CAB LA', f'm{i}', page=i) for i in range(5)] + [occurrence('Arm B', 'b')]
     project, run = {'id': 'fixture'}, {}

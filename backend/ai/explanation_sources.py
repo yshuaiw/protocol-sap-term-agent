@@ -6,6 +6,8 @@ their neighbours because table cells and wrapped lines often split a term from i
 Known limit: a description that never names the term or any alias is not retrieved."""
 import re
 
+from ..registry import bounded
+
 SHORT_BLOCK = 200  # Characters; below this a definition is often split across adjacent blocks.
 MAX_TARGETS = 6
 
@@ -14,8 +16,7 @@ def form_pattern(forms):
     usable = sorted({f.strip() for f in forms if f and f.strip()}, key=len, reverse=True)
     if not usable:
         return None
-    # Word-bounded, case-insensitive: short aliases such as "AE" must not match inside other words.
-    return re.compile('|'.join(r'(?<!\w)' + re.escape(f) + r'(?!\w)' for f in usable), re.IGNORECASE)
+    return re.compile('|'.join(bounded(f) for f in usable), re.IGNORECASE)
 
 
 def concept_blocks(concept, documents, mention_blocks):
