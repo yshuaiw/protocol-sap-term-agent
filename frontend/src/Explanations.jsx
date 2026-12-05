@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
 import {api} from './api';
 import {projectPath,downloadPath} from './paths';
-import {sourceSlice} from './sourceText';
+import {regionLabel, sourceSlice} from './sourceText';
 
 export function ExplanationActions({project,run,busy}) {
   const latest=project.ai_runs?.filter(r=>r.explanations).at(-1)?.explanations;
@@ -18,7 +18,7 @@ export function Explanations({project,concept,run,busy}) {
   return <section className="explanations"><h2>Explanation and supporting sources</h2>
     {!explanation&&<p>{concept.definition?'Discovery definition (model suggestion, unverified).':'No sourced explanation yet.'}</p>}
     {concept.definition&&!explanation&&<blockquote>{concept.definition}</blockquote>}
-    {source&&!explanation&&<p className="muted">First occurrence: {source.role} · {sourceDoc?.format==='docx'?'DOCX':'PDF p'+source.page} · {source.region} · <a href={downloadPath(project,`/documents/${source.doc_id}/source`)+`#page=${source.page}`} target="_blank" rel="noreferrer">View source</a></p>}
+    {source&&!explanation&&<p className="muted">First occurrence: {source.role} · {sourceDoc?.format==='docx'?'DOCX':'PDF p'+source.page} · {regionLabel(source.region)} · <a href={downloadPath(project,`/documents/${source.doc_id}/source`)+`#page=${source.page}`} target="_blank" rel="noreferrer">View source</a></p>}
     <button disabled={busy} onClick={()=>run(()=>api(projectPath(project)+'/ai/explanations','POST',{revision:project.revision,concept_ids:[concept.id]}),'Sourced explanation saved for this concept. Review each claim against its source.')}>{explanation?'Update sourced explanation':'Generate sourced explanation'}</button>
     {explanation&&<>
       <p><strong>{({needs_review:'Needs evidence review',conflict:'Conflicting explanations — decision required',partial:'Partially completed',not_found:'No supported explanation found'})[explanation.status]||explanation.status}</strong></p>
@@ -49,7 +49,7 @@ function Claim({project,concept,claim,run,busy}) {
     <p>{claim.statement}</p>{stale&&<p role="alert">Source text changed. Update explanations before accepting this claim.</p>}
     {claim.evidence.map((e,i)=>{
       const doc=project.documents.find(d=>d.id===e.doc_id);
-      return <div className="explanation-source" key={i}><strong>{e.role} · {doc?.name} · {doc?.format==='docx'?'DOCX unit '+e.page:'PDF p'+e.page} · {e.region}</strong>
+      return <div className="explanation-source" key={i}><strong>{e.role} · {doc?.name} · {doc?.format==='docx'?'DOCX unit '+e.page:'PDF p'+e.page} · {regionLabel(e.region)}</strong>
         <blockquote>{e.quote}</blockquote><p className="muted">Proposed support: {e.support}</p>
         {e.evidence_kind==='visual_transcription'&&<p>Visually unverified model transcription — check the original.</p>}
         {e.text_version==='working_after_edits'&&<p>Quote from current project text after approved edits. The immutable original retains its earlier wording.</p>}

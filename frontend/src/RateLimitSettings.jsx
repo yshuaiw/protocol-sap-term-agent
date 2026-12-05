@@ -26,7 +26,7 @@ export function RateLimitSettings({config, busy, onSave}) {
       <label>Tokens per minute (TPM, optional)<input type="number" min="1000" max="100000000" step="1" placeholder="No app token cap" value={tpm} onChange={e=>setTpm(e.target.value)}/></label>
     </fieldset>
     <p className="muted">{saved === undefined ? `App starting cap: ${starter} RPM; no model override saved.` : `Saved model cap: ${saved} RPM.`} Starting caps are not verified account quotas. At this cap, requests start about every {valid ? (60/Number(rpm)).toFixed(1) : '—'} seconds or slower.</p>
-    <p>Text and visual calls to the same provider/model share one limit across projects and tabs. Every retry counts; validated local cache hits make no request. Changes apply to the next operation and do not clear recent usage.</p>
+    <p>Text and visual calls to the same provider/model share one limit across projects and tabs. Saving a new limit does not clear recent usage.</p>
     <p className="muted">With a TPM cap, each attempt reserves estimated input plus output tokens; low caps can mean long pauses. Daily quotas and shared provider pools can still cause errors.</p>
     <div className="actions"><button className="primary" disabled={busy || !valid}>Save model RPM limit</button>
       <button type="button" disabled={busy || (saved === undefined && savedTpm === undefined)} onClick={()=>onSave({provider,model,rpm:null,tpm:null})}>Use app starting cap</button></div>

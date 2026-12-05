@@ -21,7 +21,7 @@ export function ApiSettings({onClose}) {
     setDraft({...draft, [field]: id, [modelField]: config.providers[id][modelField === 'model' ? 'model' : 'vision_model']});
   }
   return <div className="api-settings">
-    <div className="section-header"><div><h1>API settings</h1><p className="muted">Saved on this computer.</p></div><button onClick={onClose}>Back to workspace</button></div>
+    <div className="section-header"><div><h1>API settings</h1><p className="muted">Saved on this computer. Changes apply to the next operation; running operations keep their settings.</p></div><button onClick={onClose}>Back to workspace</button></div>
     {error && <p className="alert error" role="alert">{error}</p>}
     {notice && <p className="alert success" role="status">{notice}</p>}
     {config && draft && <>

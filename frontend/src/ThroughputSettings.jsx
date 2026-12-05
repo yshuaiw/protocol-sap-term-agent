@@ -2,7 +2,7 @@ import React, {useEffect, useState} from 'react';
 
 const NUMBERS = [
   ['concurrency', 'Parallel requests', 'Upper bound on requests in flight. RPM/TPM caps still pace them.'],
-  ['retries', 'Retries per failed batch', '0 disables automatic retry. Credential, quota and budget errors never retry.'],
+  ['retries', 'Retries per failed batch', '0 disables automatic retry.'],
   ['chunk_units', 'Text blocks per discovery batch', 'Use 8 with 7,000 characters to reuse caches from earlier runs.'],
   ['chunk_chars', 'Characters per discovery batch', 'Counts block text plus neighbouring context and identifiers.'],
   ['link_batch_size', 'Spellings per linking group', 'Identical spellings are merged before linking.'],
@@ -24,7 +24,7 @@ export function ThroughputSettings({config, busy, onSave}) {
     if (valid) onSave({...Object.fromEntries(NUMBERS.map(([key]) => [key, Number(draft[key])])), reasoning: draft.reasoning});
   }}>
     <h2>Throughput</h2>
-    <p>Settings apply to the next operation. Batches run in parallel within your RPM/TPM caps; results are applied in document order.</p>
+    <p>Batches run in parallel within your RPM/TPM caps; results are applied in document order.</p>
     <fieldset className="rate-fields" disabled={busy}>
       {NUMBERS.map(([key, label, help]) => <label key={key}>{label}
         <input inputMode="numeric" value={draft[key]} onChange={e => setDraft({...draft, [key]: e.target.value})}/>

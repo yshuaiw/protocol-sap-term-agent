@@ -32,7 +32,7 @@ export function ProjectDeleteDialog({projectId, onClose, onDeleted}) {
         <dt>Last updated</dt><dd>{new Date(details.updated).toLocaleString()}</dd>
       </dl>
       <ul className="delete-documents">{details.documents.map((d,i)=><li key={i}><strong>{d.role}</strong>: {d.name}</li>)}</ul>
-      <p>{details.concepts} concepts · {details.occurrences} occurrences · {details.snapshots} history snapshots · {details.exports} exports</p>
+      <p>{details.concepts} concept{details.concepts===1?'':'s'} · {details.occurrences} occurrences · {details.snapshots} history snapshots · {details.exports} exports</p>
       <p>This permanently removes the register, all history, AI cache and run records, previews and approvals, generated files, and source copies stored in this project.</p>
       <p>External originals, downloaded ZIP/Word files, other projects and API settings are kept. <strong>You cannot undo this in the app.</strong></p>
       {details.active_llm?.length>0&&<p className="callout">This project has active LLM work. Confirmation cancels it and waits for local work to stop before deleting. Submitted provider requests may still consume tokens. A changed project requires a new confirmation.</p>}

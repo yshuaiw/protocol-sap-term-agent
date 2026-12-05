@@ -70,7 +70,7 @@ function App() {
     </aside>
     <main aria-busy={busy}>
       <header className="topbar">
-        <div className="topbar-title">{settingsOpen?'API settings':importing?'New project':project?.name||'Your workspace'}</div>
+        <div className="topbar-title">{settingsOpen?'API settings':importing?'New project':project?.name}</div>
         <div className="topbar-actions">
           {project&&!importing&&!settingsOpen&&<span className="project-revision">Revision {project.revision}<button onClick={()=>run(()=>api(projectPath(project)))} disabled={busy}>Reload</button></span>}
           <TextSizeControl/>

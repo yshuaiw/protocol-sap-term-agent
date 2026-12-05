@@ -7,7 +7,6 @@ export function RunBudgetSettings({config, busy, onSave}) {
     e.preventDefault(); onSave(Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, Number(value)])));
   }}>
     <h2>Run budgets</h2>
-    <p>Limits apply to the next operation. Each running operation keeps its original budgets.</p>
     <fieldset className="rate-fields" disabled={busy}>
       <label>Output tokens per response<input inputMode="numeric" value={draft.max_output_tokens}
         onChange={e => setDraft({...draft, max_output_tokens: e.target.value})}/></label>
