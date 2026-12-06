@@ -51,6 +51,10 @@ def test_a_failed_interpretation_is_saved_with_its_reason(app, monkeypatch):  # 
 
 @pytest.mark.parametrize('old,new,blocked', [
     ('Visit 2', 'Randomization Visit', False), ('Neo-RCC', 'PNV-101', False), ('Stage 1', 'Part A', False),
-    ('Visit 1', 'Visit 2', True), ('5 mg', '2.5 mg', True), ('Visit 3', 'Week 3 visit', False)])
-def test_only_a_different_number_on_both_sides_is_blocked(old, new, blocked):
+    ('Visit 1', 'Visit 2', True), ('5 mg', '2.5 mg', True), ('Visit 3', 'Week 3 visit', False),
+    # removing the label number while the other numbers stay is still a relabel
+    ('Visit 1, enrolment (day -14 ±7)', 'Enrollment Visit, enrolment (day -14 ±7)', False),
+    ('visit 2 (day 0)', 'Randomization Visit (day 0)', False),
+    ('Visit 1 (day 0)', 'Visit 2 (day 0)', True), ('Visit 2 (day 0)', 'Randomization Visit (day 1)', True)])
+def test_only_a_number_replaced_by_a_different_one_is_blocked(old, new, blocked):
     assert changed_numbers(old, new) is blocked

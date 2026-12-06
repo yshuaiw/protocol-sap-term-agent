@@ -1,16 +1,18 @@
 import re
+from collections import Counter
 from .registry import matches, uid
 
 NUMBER = r'\d+(?:\.\d+)?'
 
 
 def changed_numbers(old, new):
-    """A different number on both sides ("5 mg" -> "2.5 mg", "Visit 1" -> "Visit 2") may change a design value.
+    """A number replaced by a different one ("5 mg" -> "2.5 mg", "Visit 1" -> "Visit 2") may change a design value.
 
-    Adding or removing a number is a relabel ("Visit 2" -> "Randomization Visit", "Neo-RCC" -> "PNV-101").
+    Adding or removing a number is a relabel, also when other numbers stay ("Visit 2" -> "Randomization Visit",
+    "Neo-RCC" -> "PNV-101", "Visit 2, randomisation (day 0)" -> "Randomization Visit, randomisation (day 0)").
     """
-    before, after = re.findall(NUMBER, old), re.findall(NUMBER, new)
-    return bool(before and after and before != after)
+    before, after = Counter(re.findall(NUMBER, old)), Counter(re.findall(NUMBER, new))
+    return bool(before - after and after - before)
 
 
 WORD = re.compile(r'[^\W\d_]+')
