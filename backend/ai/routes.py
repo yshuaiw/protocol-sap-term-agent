@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .client import ModelClient, ModelError
 from .config import Settings
-from .review import audit_export, interpret_request
+from .review import InterpretationFailed, audit_export, interpret_request
 from .vision import enrich_visual_text
 from .workflow import generate_registry
 from .explanations import supplement
@@ -108,11 +108,24 @@ def interpret(pid: str, request: InterpretRequest):
         p = main.load(pid)
         main.guard(p, request.revision)
     client = new_client(pid)
-    result = interpret_request(p, request.text, client)
+    try:
+        result = interpret_request(p, request.text, client)
+    except InterpretationFailed as error:
+        # Keep the failed outcome and its reason with the project, then report it.
+        with LOCK:
+            main.guard(main.load(pid), request.revision)
+            p['last_interpretation'] = {'id': uid(), 'request': request.text, 'status': 'failed', 'reason': str(error),
+                                        'concept_id': '', 'mappings': [], 'dropped_mappings': [], 'semantic_risk': False}
+            p.setdefault('ai_runs', []).append({'id': uid(), 'stage': 'interpretation', 'status': 'failed',
+                                              'request': request.text, 'error': str(error),
+                                              'configuration': client.settings.provenance(), 'calls': client.records})
+            main.store.save(p, 'Recorded a failed naming request interpretation')
+        raise
     with LOCK:
         main.guard(main.load(pid), request.revision)
         p['last_interpretation'] = {**result, 'id': uid(), 'request': request.text}
-        p.setdefault('ai_runs', []).append({'id': uid(), 'stage': 'interpretation', 'status': 'completed',
+        p.setdefault('ai_runs', []).append({'id': uid(), 'stage': 'interpretation', 'status': result['status'],
+                                          'request': request.text,
                                           'configuration': client.settings.provenance(), 'calls': client.records})
         return main.store.save(p, 'Interpreted natural-language naming request; proposed mappings require review')
 

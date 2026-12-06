@@ -3,12 +3,17 @@ import {api} from './api';
 import {projectPath, downloadPath} from './paths';
 import {regionLabel, sourceSlice} from './sourceText';
 const count = (list, key) => list.filter(x => x.proposal === key).length;
+const OUTCOME = {proposed: 'Proposed naming mappings; not approved.', flagged: 'Possible meaning/design change; review separately.',
+  failed: 'No usable naming mappings; choose the concept and forms below.'};
+// Interpretations saved before outcomes were recorded have no status.
+const outcome = i => i && {...i, status: i.status || (i.semantic_risk ? 'flagged' : 'proposed'), mappings: i.mappings || []};
 
 export function Review({project:p,run,busy,initialConcept}) {
   const [cid,setCid]=useState(p.concepts.some(c=>c.id===initialConcept)?initialConcept:p.concepts[0]?.id||''),[mappings,setMappings]=useState({});
   const [approved,setApproved]=useState([]),[ack,setAck]=useState(false),[filter,setFilter]=useState('all');
   const [mode,setMode]=useState('ai'),[requestText,setRequestText]=useState('');
   const concept=p.concepts.find(c=>c.id===cid);
+  const interpretation=outcome(p.last_interpretation);
   const plan=p.plans.at(-1),active=plan&&!plan.applied&&plan.base_revision===p.revision;
 
   // The agent's proposal is the default batch: every proposed update starts selected; untick rejections.
@@ -24,7 +29,7 @@ export function Review({project:p,run,busy,initialConcept}) {
   return <><div className="section-header"><div><h1>Replacement review</h1><p className="muted">Unresolved rows need a register decision. One approval applies the selected batch.</p></div></div>
     {!p.concepts.length&&<div className="callout">Generate and review the AI register before planning a replacement.</div>}
     <section className="replacement-form"><label>Optional natural-language naming request<textarea value={requestText} onChange={e=>setRequestText(e.target.value)} maxLength={3000}/></label><button disabled={busy||!requestText.trim()||!p.concepts.length} onClick={()=>run(()=>api(projectPath(p)+'/ai/interpret','POST',{revision:p.revision,text:requestText}),'AI request interpretation saved for your review.')}>Interpret request with AI</button>
-    {p.last_interpretation&&<div><p>{p.last_interpretation.reason}</p><p>{p.last_interpretation.semantic_risk?'Possible meaning/design change; review separately.':'Proposed naming mappings; not approved.'}</p><pre>{p.last_interpretation.mappings.map(m=>m.old+' → '+m.new).join('\n')}</pre><button disabled={busy||p.last_interpretation.semantic_risk} onClick={()=>{setCid(p.last_interpretation.concept_id);setMappings(Object.fromEntries(p.last_interpretation.mappings.map(m=>[m.old,m.new])));}}>Use proposed mappings</button></div>}</section>
+    {interpretation&&<div><p>{interpretation.reason}</p><p>{OUTCOME[interpretation.status]}</p>{interpretation.mappings.length>0&&<pre>{interpretation.mappings.map(m=>m.old+' → '+m.new).join('\n')}</pre>}{interpretation.dropped_mappings?.length>0&&<p className="muted">Left out, not registered for this concept: {interpretation.dropped_mappings.map(m=>m.old).join(', ')}</p>}<button disabled={busy||interpretation.status!=='proposed'||!interpretation.mappings.length} onClick={()=>{setCid(interpretation.concept_id);setMappings(Object.fromEntries(interpretation.mappings.map(m=>[m.old,m.new])));}}>Use proposed mappings</button></div>}</section>
     <form className="replacement-form" onSubmit={generate}><label>Review engine<select aria-label="Review engine" value={mode} onChange={e=>setMode(e.target.value)}><option value="ai">Configured AI semantic review</option><option value="rules">Explicit rule baseline</option></select></label><label>Concept<select aria-label="Concept" value={cid} onChange={e=>{setCid(e.target.value);setMappings({});}}>{p.concepts.map(c=><option key={c.id} value={c.id}>{c.name} · {c.confirmed?'confirmed':'unconfirmed'}</option>)}</select></label>{concept&&<div className="mapping-grid">{[...new Set([concept.name,...concept.aliases])].map(form=><label key={form}>Replace “{form}” with<input value={mappings[form]||''} placeholder="Leave blank to preserve this form" onChange={e=>setMappings({...mappings,[form]:e.target.value})} maxLength={200}/></label>)}</div>}<button className="primary" disabled={busy||!Object.values(mappings).some(x=>x.trim())}>Generate preview</button></form>
     {plan&&<><div className="section-header"><h2>Proposed occurrences</h2><span className="muted">{count(plan.items,'update')} updates · {count(plan.items,'preserve')} preserved · {count(plan.items,'unresolved')} unresolved</span></div>{!active&&<div className="callout">{plan.applied?'This preview has been applied. Generate a new preview for further changes.':'This preview is stale after a project change. Regenerate before approval.'}</div>}
       {active&&<div className="actions"><button type="button" disabled={busy} onClick={()=>setApproved(updateIds)}>Select all {updateIds.length} updates</button><button type="button" disabled={busy||!approved.length} onClick={()=>setApproved([])}>Clear selection</button></div>}

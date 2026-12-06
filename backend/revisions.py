@@ -1,6 +1,17 @@
 import re
 from .registry import matches, uid
 
+NUMBER = r'\d+(?:\.\d+)?'
+
+
+def changed_numbers(old, new):
+    """A different number on both sides ("5 mg" -> "2.5 mg", "Visit 1" -> "Visit 2") may change a design value.
+
+    Adding or removing a number is a relabel ("Visit 2" -> "Randomization Visit", "Neo-RCC" -> "PNV-101").
+    """
+    before, after = re.findall(NUMBER, old), re.findall(NUMBER, new)
+    return bool(before and after and before != after)
+
 
 def preview(project, concept_id, mappings):
     concept = next((c for c in project['concepts'] if c['id'] == concept_id), None)
@@ -34,7 +45,7 @@ def preview(project, concept_id, mappings):
             status, reason = 'preserve', 'This occurrence is already within the requested replacement form.'
         elif re.search(r'\b(previous|formerly|historical|original|version history|amendment history)\b', mention['context'], re.I):
             status, reason = 'preserve', 'Possible historical reference; preserved for separate review.'
-        elif re.findall(r'\d+(?:\.\d+)?', mention['text']) != re.findall(r'\d+(?:\.\d+)?', new):
+        elif changed_numbers(mention['text'], new):
             status, reason = 'unresolved', 'Numeric label or design value changes need separate review; naming-only execution is blocked.'
         if not blocks[mention['block_id']].get('editable', True):
             status, reason = 'unresolved', 'This source field, tracked revision or embedded image requires manual source editing.'

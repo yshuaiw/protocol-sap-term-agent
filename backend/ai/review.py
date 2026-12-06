@@ -43,17 +43,33 @@ def request_index(concepts):
              'definition': c.get('definition', '')} for c in concepts]
 
 
+class InterpretationFailed(ModelError):
+    """The model answered, but not with a usable naming proposal; the route records it before reporting it."""
+
+
 def interpret_request(project, text, client):
+    """Outcome 'flagged' (a design or meaning change: no mappings to use) or 'proposed' (naming mappings).
+
+    Mappings whose old form is not registered for the concept are dropped and listed, not used; with none left,
+    or no matching concept, the interpretation fails with InterpretationFailed.
+    """
     result = client.complete('interpretation', {'request': text, 'concepts': request_index(project['concepts'])},
                              Interpretation)
+    if result['semantic_risk']:
+        client.accept()
+        return {**result, 'status': 'flagged', 'dropped_mappings': []}
     concept = next((c for c in project['concepts'] if c['id'] == result['concept_id']), None)
     if not concept or not result['mappings']:
-        raise ModelError('The request did not identify one existing concept and its replacement forms. Specify it in the register.')
+        raise InterpretationFailed('The request did not identify one existing concept and its replacement forms. '
+                                   f"Model reason: {result['reason']}")
     forms = {f.casefold() for f in [concept['name'], *concept['aliases']]}
-    if any(m['old'].casefold() not in forms for m in result['mappings']):
-        raise ModelError('The interpreted request contains an unregistered replacement form.')
+    kept = [m for m in result['mappings'] if m['old'].casefold() in forms]
+    dropped = [m for m in result['mappings'] if m['old'].casefold() not in forms]
+    if not kept:
+        raise InterpretationFailed('Every proposed old form is unregistered for the concept: '
+                                   + ', '.join(m['old'] for m in dropped))
     client.accept()
-    return result
+    return {**result, 'mappings': kept, 'dropped_mappings': dropped, 'status': 'proposed'}
 
 
 def audit_export(project, export_id, client):
