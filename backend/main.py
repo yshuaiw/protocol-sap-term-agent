@@ -12,7 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from .input_documents import inspect_input, parse_input
-from .ai.routes import router as ai_router, new_client
+from .ai.client import ModelError
+from .ai.routes import router as ai_router, failed_run, new_client
 from .ai.settings_routes import router as settings_router
 from .ai.review import review_plan
 from .exporting import export_pair
@@ -223,7 +224,14 @@ def make_plan(pid: str, request: PlanRequest):
         guard(p, request.revision)
     if request.mode == 'ai':
         client = new_client(pid)
-        plan = review_plan(p, request.concept_id, request.mappings, client)
+        try:
+            plan = review_plan(p, request.concept_id, request.mappings, client)
+        except (ValueError, ModelError) as exc:
+            # Keep why the preview failed with the project (calls included), then report it.
+            failed_run(pid, {'id': uid(), 'stage': 'rename_review', 'concept_id': request.concept_id,
+                             'mappings': request.mappings, 'error': str(exc),
+                             'configuration': client.settings.provenance()}, client)
+            raise
         p.setdefault('ai_runs', []).append({'id': uid(), 'stage': 'rename_review', 'status': 'completed',
                                           'configuration': client.settings.provenance(), 'calls': client.records})
     elif request.mode == 'rules':

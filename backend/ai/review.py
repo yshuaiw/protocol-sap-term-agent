@@ -16,12 +16,14 @@ def review_plan(project, concept_id, mappings, client):
             raise ModelError('Rename review must return exactly one decision for every occurrence.')
         for item in batch:
             decision = rows[item['id']]
-            if decision['evidence'] not in item['context']:
-                raise ModelError('Rename review evidence is not present in the occurrence context.')
             item.update(model_decision=decision['decision'], model_reason=decision['reason'],
                         model_evidence=decision['evidence'], semantic_risk=decision['semantic_risk'])
             # Model advice may only narrow the deterministic/human permissions, never expand them.
-            if decision['semantic_risk']:
+            if decision['evidence'] not in item['context']:
+                # One ungrounded decision leaves only its occurrence for the reviewer; the rest of the plan stands.
+                item.update(evidence_missing=True, proposal='unresolved',
+                            reason='Model review quoted evidence that is not in this occurrence; review separately.')
+            elif decision['semantic_risk']:
                 item.update(proposal='unresolved', reason='Model flagged a possible meaning/design change: ' + decision['reason'])
             elif item['proposal'] == 'update':
                 item.update(proposal=decision['decision'], reason=decision['reason'])

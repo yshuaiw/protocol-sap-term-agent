@@ -135,6 +135,15 @@ def registered(old, forms):
     return old.casefold() in folded or (old[-1:] in 'sS' and old[:-1].casefold() in folded)
 
 
+def singular_mapped(text, normalized):
+    """The mapped singular of a plural spelling (deaths -> death, statuses -> status, therapies -> therapy), or None."""
+    for cut, add in ((3, 'y'), (2, ''), (1, '')):
+        ending = {3: 'ies', 2: 'es', 1: 's'}[cut]
+        if text.lower().endswith(ending) and len(text) > cut + 1 and (text[:-cut] + add).casefold() in normalized:
+            return text[:-cut] + add
+    return None
+
+
 def occurrence_replacement(mention, block_text, normalized):
     """(text, end, replacement as requested, replacement here, plural) for one occurrence; replacement None if unmapped.
 
@@ -147,6 +156,10 @@ def occurrence_replacement(mention, block_text, normalized):
         form, new = normalized[(text + 's').casefold()]
         return text + 's', end + 1, new, replacement_case(text + 's', form, new), True
     if text.casefold() not in normalized:
+        singular = singular_mapped(text, normalized)
+        if singular:  # a registered plural form ("CV deaths") follows its singular mapping
+            form, new = normalized[singular.casefold()]
+            return text, end, new, pluralize(replacement_case(singular, form, new)), True
         return text, end, None, None, False
     form, new = normalized[text.casefold()]
     here = replacement_case(text, form, new)
