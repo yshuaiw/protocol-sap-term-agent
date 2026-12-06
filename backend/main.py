@@ -183,7 +183,7 @@ def edit_concept(pid: str, cid: str, edit: ConceptEdit):
             aliases.append(concept['name'])
         concept.update(name=edit.name.strip(), category=edit.category, aliases=aliases,
                        confirmed=edit.confirmed, note=edit.note, review_origin='reviewer')
-        rescan(p)
+        rescan(p, {cid})
         return store.save(p, f"Corrected registry concept {cid}; document text unchanged")
 
 
@@ -196,7 +196,7 @@ def add_concept(pid: str, edit: ConceptEdit):
             raise ValueError('Invalid concept or alias.')
         p['concepts'].append({'id': uid(), 'name': edit.name.strip(), 'category': edit.category,
                               'aliases': edit.aliases, 'confirmed': edit.confirmed, 'note': edit.note, 'evidence': 'Added by reviewer.'})
-        rescan(p)
+        rescan(p, {p['concepts'][-1]['id']})
         return store.save(p, 'Added reviewer concept and indexed exact forms throughout selected documents')
 
 

@@ -54,47 +54,102 @@ def build_registry(project):
     rescan(project)
 
 
-def rescan(project):
-    previous = {(m['block_id'], m['start'], m['end'], m['text']): m for m in project['mentions']}
-    occurrences = {}
+def registered_occurrences(project, concept_ids, linked):
+    """{(block_id, start, end): occurrence} of the registered forms of the given concepts.
+
+    Single plain words follow the completion rule (completion.distinctive): a generic alias such as "treatment"
+    or "E" is not indexed unless it is the concept name, abbreviation-like, marked, or model-linked repeatedly.
+    """
+    from .ai.completion import distinctive, name_head
+    from .ai.linking import form_key
+    forms = {}
+    for concept in project['concepts']:
+        if concept['id'] in concept_ids:
+            names = {concept['name'].casefold(), name_head(concept['name']).casefold()}
+            forms[concept['id']] = [f for f in dict.fromkeys([concept['name'], *concept['aliases']])
+                                    if f.strip() and distinctive(f, names, linked.get(form_key(f), 0))]
+    found = {}
     for doc in project['documents']:
         for block in doc['blocks']:
             for concept in project['concepts']:
-                spans = []
-                for form in dict.fromkeys([concept['name'], *concept['aliases']]):
-                    for match in matches(block['text'], form):
-                        spans.append(match)
+                if concept['id'] not in concept_ids:
+                    continue
+                spans = [match for form in forms[concept['id']] for match in matches(block['text'], form)]
                 accepted = []
                 for match in sorted(spans, key=lambda m: (-(m.end() - m.start()), m.start())):
                     # A longer registered name wins over its own nested alias.
                     if any(match.start() < end and match.end() > start for start, end in accepted):
                         continue
                     accepted.append((match.start(), match.end()))
-                    key = (block['id'], match.start(), match.end(), match.group())
-                    item = occurrences.setdefault(key, {'id': uid(), 'doc_id': doc['id'], 'role': doc['role'],
-                        'page': block['page'], 'region': block['region'], 'block_id': block['id'],
-                        'start': match.start(), 'end': match.end(), 'text': match.group(),
-                        'context': block['text'], 'candidates': []})
+                    item = found.setdefault((block['id'], match.start(), match.end()), {
+                        'id': uid(), 'doc_id': doc['id'], 'role': doc['role'], 'page': block['page'],
+                        'region': block['region'], 'block_id': block['id'], 'start': match.start(), 'end': match.end(),
+                        'text': match.group(), 'context': block['text'], 'candidates': [], 'manual': False})
                     if concept['id'] not in item['candidates']:
                         item['candidates'].append(concept['id'])
-    result = []
-    confirmed = {c['id']: c['confirmed'] for c in project['concepts']}
-    for key, item in occurrences.items():
-        old = previous.get(key)
-        if old and old.get('manual') and old['concept_id'] in confirmed:
-            item.update({k: old[k] for k in ('id', 'concept_id', 'status', 'manual')})
-        elif old and old.get('model_link_status') in ('supported', 'ambiguous') and old['concept_id'] in confirmed:
-            item.update(id=old['id'], concept_id=old['concept_id'], manual=False,
-                        status='confirmed' if confirmed[old['concept_id']] and old['model_link_status'] == 'supported' else 'unresolved')
-        else:
-            unique = len(item['candidates']) == 1
-            cid = item['candidates'][0] if unique else None
-            item.update(concept_id=cid, status='confirmed' if unique and confirmed[cid] else 'unresolved', manual=False)
-        if old:
-            for name in ('model_link_status', 'model_reason', 'origin', 'evidence_kind', 'review_origin'):
-                if name in old:
-                    item[name] = old[name]
-        result.append(item)
+    return found
+
+
+def rescan(project, concept_ids=None):
+    """Index the registered forms of the edited concepts (all when None) and re-derive their mentions' status.
+
+    Mentions of other concepts are left exactly as they are. Model links and exact-form completions are kept even
+    when their spelling is not a registered form; a registry match of a form no longer registered is dropped.
+    Reviewer decisions (manual) always win. Status follows the generation rules: a supported model link is active
+    when its concept is confirmed; a completion or registry match is active only when its spelling has one owner,
+    the concept is confirmed and the model flagged none of that spelling's links (completion.form_flags).
+    """
+    from .ai.completion import form_flags
+    from .ai.linking import form_key
+    concepts = {c['id']: c for c in project['concepts']}
+    targets = set(concepts) if concept_ids is None else set(concept_ids) & set(concepts)
+    model = [m for m in project['mentions'] if 'model_link_status' in m]
+    owners, flagged, _, linked = form_flags(model, concepts)
+    found = registered_occurrences(project, targets, linked)
+    confirmed = lambda cid: bool(concepts.get(cid, {}).get('confirmed'))
+
+    def derive(m, occurrence):
+        key = form_key(m['text'])
+        candidates = list(m.get('candidates') or [])
+        if m.get('link_basis') == 'exact_form':
+            candidates = sorted(c for c in owners.get(key, candidates) if c)
+        candidates += [c for c in (occurrence or {}).get('candidates', []) if c not in candidates]
+        if m.get('manual') and m.get('concept_id') in concepts:
+            m['candidates'] = candidates
+            return m
+        if occurrence is None and 'model_link_status' not in m and m.get('link_basis') != 'exact_form':
+            candidates = [c for c in candidates if c not in targets]  # Its registered form was removed.
+            if not candidates:
+                return None
+        m['candidates'] = candidates
+        single = len(candidates) == 1
+        if 'model_link_status' in m:
+            m['status'] = ('confirmed' if single and m['model_link_status'] == 'supported' and confirmed(m['concept_id'])
+                           else 'unresolved')
+            return m
+        cid = candidates[0] if single else None
+        own = owners.get(key, {cid}) - {None}
+        active = single and confirmed(cid) and key not in flagged and own <= {cid}
+        m.update(concept_id=cid, status='confirmed' if active else 'unresolved', manual=False)
+        return m
+
+    result, by_block = [], {}
+    for m in project['mentions']:
+        occurrence = found.pop((m['block_id'], m['start'], m['end']), None)
+        if occurrence or m.get('concept_id') in targets or set(m.get('candidates') or []) & targets:
+            m = derive(m, occurrence)
+        if m:
+            result.append(m)
+            by_block.setdefault(m['block_id'], []).append(m)
+    for occurrence in found.values():
+        # A new match nested in or around an existing link of the same concept is the same occurrence.
+        if any(o['start'] < occurrence['end'] and occurrence['start'] < o['end']
+               and set(o.get('candidates') or [o.get('concept_id')]) & set(occurrence['candidates'])
+               for o in by_block.get(occurrence['block_id'], [])):
+            continue
+        result.append(derive(occurrence, occurrence))
+    order = {b['id']: (i, j) for i, d in enumerate(project['documents']) for j, b in enumerate(d['blocks'])}
+    result.sort(key=lambda m: (order.get(m['block_id'], (len(order), 0)), m['start']))
     project['mentions'] = result
 
 
@@ -128,4 +183,4 @@ def reindex_after_edits(project, plan, approved_ids):
         mention['context'] = blocks[mention['block_id']]
         retained.append(mention)
     project['mentions'] = retained
-    rescan(project)
+    rescan(project, {plan['concept_id']})

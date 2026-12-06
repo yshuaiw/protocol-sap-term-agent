@@ -11,7 +11,7 @@ spelling the model linked is searched again in all selected blocks. No model cal
 - A single plain word is completed only when it is the concept's name (or the name before a trailing
   parenthetical: "Pembrolizumab" for "Pembrolizumab (Keytruda®)"), has internal capitals, digits or symbols
   (MedDRA, E-code), or the model linked it at least REPEATED times ("placebo"), so a stray model span such as
-  "primary" cannot spread; skipped forms are listed in the run.
+  "primary" cannot spread; a bare number is never completed; skipped forms are listed in the run.
 - A form ending in a letter also matches before a plural "s" ("DLTs"). The span stays the linked form, so a
   rename mapping for "DLT" applies and the "s" is kept.
 """
@@ -29,6 +29,8 @@ REPEATED = 3
 
 
 def distinctive(form, concept_names, linked):
+    if not re.search(r'[^\W\d_]', form):
+        return False  # A bare number ("5") is not a term.
     # Internal capital (MedDRA), a digit (HbA1c), or a symbol in a capitalized token (E-code); not "follow-up".
     marked = bool(re.search(r'\w[A-Z]|\d', form) or (re.search(r'[^\w\s]', form) and re.search(r'[A-Z]', form)))
     return (case_sensitive(form) or len(form.split()) > 1 or marked or form.casefold() in concept_names
@@ -47,10 +49,14 @@ def pattern(form):
     return re.compile(r'(?<!\w)(?<!\w-)' + body + end, 0 if case_sensitive(form) else re.IGNORECASE)
 
 
-def complete_exact_forms(project):
-    concepts = {c['id']: c for c in project['concepts']}
+def form_flags(mentions, concepts):
+    """Per form_key of the linked spellings: owning concepts, flagged keys, first spelling and link count.
+
+    A key is flagged when any of its mentions is not confirmed or belongs to an unconfirmed concept. Registry
+    rescans reuse this with the model's mentions, so an edit applies the same rule as generation.
+    """
     owners, flagged, spelling, linked = {}, set(), {}, {}
-    for m in project['mentions']:
+    for m in mentions:
         key = form_key(m['text'])
         linked[key] = linked.get(key, 0) + 1
         spelling.setdefault(key, m['text'])
@@ -58,6 +64,12 @@ def complete_exact_forms(project):
         concept = concepts.get(m['concept_id'])
         if m['status'] != 'confirmed' or not concept or not concept.get('confirmed'):
             flagged.add(key)
+    return owners, flagged, spelling, linked
+
+
+def complete_exact_forms(project):
+    concepts = {c['id']: c for c in project['concepts']}
+    owners, flagged, spelling, linked = form_flags(project['mentions'], concepts)
     taken = {}
     for m in project['mentions']:
         taken.setdefault(m['block_id'], []).append((m['start'], m['end']))
