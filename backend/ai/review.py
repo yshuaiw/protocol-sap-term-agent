@@ -1,7 +1,7 @@
 from .client import ModelError
 from .schemas import Decisions, Interpretation, SemanticAudit
 from .workflow import batches
-from ..revisions import preview, registered
+from ..revisions import preview, registered, requested_spelling
 
 
 def review_plan(project, concept_id, mappings, client):
@@ -69,7 +69,8 @@ def interpret_request(project, text, client):
         raise InterpretationFailed('Every proposed old form is unregistered for the concept: '
                                    + ', '.join(m['old'] for m in dropped))
     client.accept()
-    return {**result, 'mappings': kept, 'dropped_mappings': dropped, 'status': 'proposed'}
+    return {**result, 'mappings': requested_spelling(kept, forms, text), 'dropped_mappings': dropped,
+            'status': 'proposed'}
 
 
 def audit_export(project, export_id, client):

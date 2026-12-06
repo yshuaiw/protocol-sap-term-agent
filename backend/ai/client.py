@@ -88,7 +88,7 @@ class ModelClient:
             raise ModelError('Model payload is too large. Reduce batch size; content was not silently truncated.')
         simulation = isinstance(self.transport, httpx.MockTransport)
         prompt_version = {'discovery': 'discovery-v8-no-topic-headings', 'linking': 'linking-v2-compact-refs',
-                          'explanation_scan': 'explanation-v2-occurrences', 'interpretation': 'interpretation-v3-plural-case',
+                          'explanation_scan': 'explanation-v2-occurrences', 'interpretation': 'interpretation-v4-requested-spelling',
                           'rename_review': 'rename-review-v2-naming-scope'}.get(stage, 'prompt-v1')
         if stage in ('linking_scan', 'linking_verify', 'linking_create'):
             prompt_version = 'linking-v4-merged-forms'

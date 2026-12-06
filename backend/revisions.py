@@ -68,6 +68,52 @@ def replacement_case(occurrence, form, new):
     return new
 
 
+def requested_case(new, request):
+    """Restore the request's capitals in a replacement the model lowercased ("enrollment visit" -> "Enrollment Visit").
+
+    Only phrases of two or more words written in the request with capitals are restored, and only when the
+    request never writes them in the replacement's own case; occurrence case is applied later by the preview.
+    """
+    words = list(re.finditer(r'\S+', new))
+    out = new
+    for size in range(len(words), 1, -1):
+        for i in range(len(words) - size + 1):
+            start, end = words[i].start(), words[i + size - 1].end()
+            piece = out[start:end]
+            lead = len(piece) - len(piece.lstrip('([{"\''))
+            phrase = re.sub(r'\W+$', '', piece[lead:])
+            if len(phrase.split()) < 2:
+                continue
+            restored = spelled_in(phrase, request)
+            if restored:
+                out = out[:start + lead] + restored + out[start + lead + len(phrase):]  # same length: offsets hold
+    return out
+
+
+def spelled_in(phrase, request):
+    """The request's capitalized spelling of a phrase (a plural phrase may match its singular), or None."""
+    tries = [(phrase, '')] + ([(phrase[:-1], phrase[-1])] if phrase[-1:] in 'sS' else [])
+    for core, tail in tries:
+        found = [m.group() for m in re.finditer(r'(?<!\w)' + re.escape(core) + r'(?!\w)', request, re.I)]
+        if found:
+            ok = core not in found and any(c.isupper() for c in found[0]) and len(found[0]) == len(core)
+            return found[0] + tail if ok else None
+    return None
+
+
+def join_line_breaks(new, known):
+    """"discontinua- tion" -> "discontinuation" when the joined word is written elsewhere (request, forms, mappings)."""
+    words = {w.casefold() for w in re.findall(r'\w+', known)}
+    return re.sub(r'(\w+)- ([a-z]\w*)',
+                  lambda m: m[1] + m[2] if (m[1] + m[2]).casefold() in words else m[0], new)
+
+
+def requested_spelling(mappings, forms, request):
+    """Mappings with each replacement in the request's spelling: its capitals, no copied line-break hyphen."""
+    known = ' '.join([request, *forms, *(m['new'] for m in mappings)])
+    return [{**m, 'new': requested_case(join_line_breaks(m['new'], known), request)} for m in mappings]
+
+
 def pluralize(word):
     if re.search(r'[A-Z0-9]$', word):
         return word + 's'  # DLE -> DLEs
