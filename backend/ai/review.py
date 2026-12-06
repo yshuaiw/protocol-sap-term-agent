@@ -34,8 +34,18 @@ def review_plan(project, concept_id, mappings, client):
     return plan
 
 
+def request_index(concepts):
+    """What interpretation needs to choose a concept and its registered forms; provenance fields stay local.
+
+    The full records (evidence, definition source, notes) exceeded the payload limit for a 241-concept register.
+    """
+    return [{'id': c['id'], 'name': c['name'], 'category': c['category'], 'aliases': c['aliases'],
+             'definition': c.get('definition', '')} for c in concepts]
+
+
 def interpret_request(project, text, client):
-    result = client.complete('interpretation', {'request': text, 'concepts': project['concepts']}, Interpretation)
+    result = client.complete('interpretation', {'request': text, 'concepts': request_index(project['concepts'])},
+                             Interpretation)
     concept = next((c for c in project['concepts'] if c['id'] == result['concept_id']), None)
     if not concept or not result['mappings']:
         raise ModelError('The request did not identify one existing concept and its replacement forms. Specify it in the register.')
