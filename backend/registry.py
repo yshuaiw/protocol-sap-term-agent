@@ -165,7 +165,7 @@ def reindex_after_edits(project, plan, approved_ids):
     mappings = {old.casefold(): new for old, new in plan['mappings'].items()}
     if concept['name'].casefold() in mappings:
         concept['name'] = mappings[concept['name'].casefold()]
-    concept['aliases'] = list(dict.fromkeys([*concept['aliases'], *old_forms, *[i['new'] for i in approved]]))
+    concept['aliases'] = list(dict.fromkeys([*concept['aliases'], *old_forms, *[i.get('mapped', i['new']) for i in approved]]))  # as requested, not each occurrence's case or plural
     concept['aliases'] = [a for a in concept['aliases'] if a != concept['name']]
     blocks = {b['id']: b['text'] for d in project['documents'] for b in d['blocks']}
     retained = []

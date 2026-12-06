@@ -19,13 +19,18 @@ def test_a_flagged_design_change_without_mappings_is_an_outcome_not_an_error():
     assert result['status'] == 'flagged' and result['mappings'] == []
 
 
+def test_a_plural_of_a_registered_form_is_kept():
+    result = interpret({'concept_id': 'dlt', 'reason': 'Rename.', 'semantic_risk': False, 'mappings': [{'old': 'DLTs', 'new': 'DLE'}]})
+    assert result['status'] == 'proposed' and result['mappings'] == [{'old': 'DLTs', 'new': 'DLE'}]
+
+
 def test_unregistered_old_forms_are_left_out_and_listed():
     result = interpret({'concept_id': 'dlt', 'reason': 'Rename.', 'semantic_risk': False,
-                        'mappings': [{'old': 'DLT', 'new': 'DLE'}, {'old': 'DLTs', 'new': 'DLEs'}]})
+                        'mappings': [{'old': 'DLT', 'new': 'DLE'}, {'old': 'Dose-Limiting Event', 'new': 'Dose-Limiting Toxicity Event'}]})
     assert result['status'] == 'proposed' and result['mappings'] == [{'old': 'DLT', 'new': 'DLE'}]
-    assert result['dropped_mappings'] == [{'old': 'DLTs', 'new': 'DLEs'}]
-    with pytest.raises(InterpretationFailed, match='DLTs'):
-        interpret({'concept_id': 'dlt', 'reason': 'Rename.', 'semantic_risk': False, 'mappings': [{'old': 'DLTs', 'new': 'DLEs'}]})
+    assert result['dropped_mappings'] == [{'old': 'Dose-Limiting Event', 'new': 'Dose-Limiting Toxicity Event'}]
+    with pytest.raises(InterpretationFailed, match='Dose-Limiting Event'):
+        interpret({'concept_id': 'dlt', 'reason': 'Rename.', 'semantic_risk': False, 'mappings': [{'old': 'Dose-Limiting Event', 'new': 'Dose-Limiting Toxicity Event'}]})
     with pytest.raises(InterpretationFailed, match='No such committee'):
         interpret({'concept_id': '', 'mappings': [], 'reason': 'No such committee is registered.', 'semantic_risk': False})
 

@@ -1,7 +1,7 @@
 from .client import ModelError
 from .schemas import Decisions, Interpretation, SemanticAudit
 from .workflow import batches
-from ..revisions import preview
+from ..revisions import preview, registered
 
 
 def review_plan(project, concept_id, mappings, client):
@@ -62,9 +62,9 @@ def interpret_request(project, text, client):
     if not concept or not result['mappings']:
         raise InterpretationFailed('The request did not identify one existing concept and its replacement forms. '
                                    f"Model reason: {result['reason']}")
-    forms = {f.casefold() for f in [concept['name'], *concept['aliases']]}
-    kept = [m for m in result['mappings'] if m['old'].casefold() in forms]
-    dropped = [m for m in result['mappings'] if m['old'].casefold() not in forms]
+    forms = [concept['name'], *concept['aliases']]
+    kept = [m for m in result['mappings'] if registered(m['old'], forms)]
+    dropped = [m for m in result['mappings'] if not registered(m['old'], forms)]
     if not kept:
         raise InterpretationFailed('Every proposed old form is unregistered for the concept: '
                                    + ', '.join(m['old'] for m in dropped))

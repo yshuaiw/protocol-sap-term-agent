@@ -13,18 +13,114 @@ def changed_numbers(old, new):
     return bool(before and after and before != after)
 
 
+WORD = re.compile(r'[^\W\d_]+')
+SMALL = {'a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with'}
+
+
+def fixed(text, word):
+    """Abbreviations, codes and mixed-case names keep their case: SCV, irTox, the "A" in "Part A", the "D" in "D-28"."""
+    run = text[word.start():word.end()]
+    beside = text[max(word.start() - 1, 0):word.end() + 1]
+    return bool(re.search(r'\w[A-Z]', run) or (len(run) == 1 and run.isupper()) or re.search(r'\d', beside))
+
+
+def case_style(text):
+    """'lower', 'sentence' or 'title' from the plain words of an occurrence; None when it has no plain words or mixes."""
+    plain = [w.group() for w in WORD.finditer(text) if not fixed(text, w)]
+    if all(w.islower() for w in plain) and len(plain) > 1:
+        return 'lower'
+    if len(plain) < 2:
+        return None  # one plain word ("Visit 2", "placebo") does not show a case style
+    capital = [w[0].isupper() and w[1:].islower() for w in plain]
+    if not capital[0]:
+        return None
+    rest = [(c, w.casefold() in SMALL) for c, w in zip(capital[1:], plain[1:])]
+    if rest and all(c or small for c, small in rest) and any(c for c, _ in rest):
+        return 'title'
+    if all(w.islower() for w in plain[1:]):
+        return 'sentence'
+    return None
+
+
+def restyle(new, style):
+    """The replacement in the occurrence's case style; fixed words are never changed."""
+    if not style:
+        return new
+    words = [w for w in WORD.finditer(new) if not fixed(new, w)]
+    out = list(new)
+    for i, w in enumerate(words):
+        word = w.group().lower()
+        if style == 'title' and (i == 0 or word not in SMALL) or style == 'sentence' and i == 0:
+            word = word[0].upper() + word[1:]
+        out[w.start():w.end()] = word
+    return ''.join(out)
+
+
+def replacement_case(occurrence, form, new):
+    """The mapped replacement in this occurrence's case.
+
+    A lowercase occurrence gets a lowercase replacement. An occurrence spelled exactly like the mapped form keeps
+    the replacement as requested, unless the replacement is all lowercase and so shows no case of its own.
+    """
+    style = case_style(occurrence)
+    if style == 'lower' or occurrence != form or case_style(new) == 'lower':
+        return restyle(new, style)
+    return new
+
+
+def pluralize(word):
+    if re.search(r'[A-Z0-9]$', word):
+        return word + 's'  # DLE -> DLEs
+    if re.search(r'[^aeiou]y$', word):
+        return word[:-1] + 'ies'
+    if re.search(r'(s|x|z|ch|sh)$', word):
+        return word + 'es'
+    return word + 's'
+
+
+def plural_follows(text, end):
+    """Completion keeps a plural "s" outside the span ("DLT" in "DLTs")."""
+    return text[end:end + 1] == 's' and text[end - 1:end].isalpha() and not text[end + 1:end + 2].isalnum()
+
+
+def registered(old, forms):
+    """A registered form or its plural ("irAEs" for "irAE"): plural occurrences can have their own replacement."""
+    folded = {f.casefold() for f in forms}
+    return old.casefold() in folded or (old[-1:] in 'sS' and old[:-1].casefold() in folded)
+
+
+def occurrence_replacement(mention, block_text, normalized):
+    """(text, end, replacement as requested, replacement here, plural) for one occurrence; replacement None if unmapped.
+
+    A plural "s" left outside the span joins it: a mapping for the plural form wins, otherwise the mapped
+    replacement is pluralized ("toxicity" -> "toxicities", "DLE" -> "DLEs").
+    """
+    text, end = mention['text'], mention['end']
+    plural = plural_follows(block_text, end) and text[-1:] not in 'sS'
+    if plural and (text + 's').casefold() in normalized:
+        form, new = normalized[(text + 's').casefold()]
+        return text + 's', end + 1, new, replacement_case(text + 's', form, new), True
+    if text.casefold() not in normalized:
+        return text, end, None, None, False
+    form, new = normalized[text.casefold()]
+    here = replacement_case(text, form, new)
+    if plural:
+        return text + 's', end + 1, new, pluralize(here), True
+    return text, end, new, here, False
+
+
 def preview(project, concept_id, mappings):
     concept = next((c for c in project['concepts'] if c['id'] == concept_id), None)
     if not concept:
         raise ValueError('Unknown concept.')
-    allowed = {f.casefold() for f in [concept['name'], *concept['aliases']]}
+    forms = [concept['name'], *concept['aliases']]
     normalized = {}
     for old, new in mappings.items():
-        if old.casefold() not in allowed or not new.strip() or len(new) > 200 or any(c in new for c in '\r\n\t'):
+        if not registered(old, forms) or not new.strip() or len(new) > 200 or any(c in new for c in '\r\n\t'):
             raise ValueError('Mappings must use registered forms and nonempty replacements of at most 200 characters.')
         if old.casefold() in normalized:
             raise ValueError('Duplicate case-insensitive mapping.')
-        normalized[old.casefold()] = new.strip()
+        normalized[old.casefold()] = (old, new.strip())
     if not normalized:
         raise ValueError('Provide at least one replacement mapping.')
     items = []
@@ -32,24 +128,24 @@ def preview(project, concept_id, mappings):
     for mention in project['mentions']:
         if concept_id not in mention['candidates'] and mention['concept_id'] != concept_id:
             continue
-        new = normalized.get(mention['text'].casefold())
+        text, end, mapped, new, plural = occurrence_replacement(mention, blocks[mention['block_id']]['text'], normalized)
         status, reason = 'update', 'Confirmed concept link and explicit replacement mapping.'
         if mention['status'] == 'preserve' and mention['concept_id'] == concept_id:
             status, reason = 'preserve', 'Reviewer explicitly chose to preserve this occurrence.'
         elif mention['concept_id'] != concept_id or mention['status'] != 'confirmed':
             status, reason = 'unresolved', 'Concept association has not been confirmed, or this spelling is ambiguous.'
-        elif not new or new == mention['text']:
+        elif not new or new == text:
             status, reason = 'preserve', 'No replacement requested for this form, or it already has the requested spelling.'
-        elif any(m.start() <= mention['start'] and m.end() >= mention['end']
-                 for m in matches(mention['context'], new)):
+        elif any(m.start() <= mention['start'] and m.end() >= end for m in matches(mention['context'], new)):
             status, reason = 'preserve', 'This occurrence is already within the requested replacement form.'
         elif re.search(r'\b(previous|formerly|historical|original|version history|amendment history)\b', mention['context'], re.I):
             status, reason = 'preserve', 'Possible historical reference; preserved for separate review.'
-        elif changed_numbers(mention['text'], new):
+        elif changed_numbers(text, new):
             status, reason = 'unresolved', 'Numeric label or design value changes need separate review; naming-only execution is blocked.'
         if not blocks[mention['block_id']].get('editable', True):
             status, reason = 'unresolved', 'This source field, tracked revision or embedded image requires manual source editing.'
-        items.append({**mention, 'new': new or mention['text'], 'proposal': status, 'reason': reason})
+        items.append({**mention, 'text': text, 'end': end, 'new': new or text, 'mapped': mapped or text,
+                      'plural': plural, 'proposal': status, 'reason': reason})
     return {'id': uid(), 'base_revision': project['revision'], 'concept_id': concept_id,
             'mappings': mappings, 'items': items, 'applied': False}
 
