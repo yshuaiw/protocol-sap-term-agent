@@ -8,9 +8,12 @@ spelling the model linked is searched again in all selected blocks. No model cal
 - Existing mentions are never changed; overlapping matches are skipped.
 - A form owned by one confirmed concept with no flagged occurrence is linked as an active program match
   (review_origin 'program'). A form with several concepts or any flagged occurrence is added unresolved.
-- A single plain word is completed only when it is the concept's name, has internal capitals, digits or
-  symbols (MedDRA, E-code), or the model linked it at least REPEATED times ("placebo"), so a stray model span
-  such as "primary" cannot spread; skipped forms are listed in the run.
+- A single plain word is completed only when it is the concept's name (or the name before a trailing
+  parenthetical: "Pembrolizumab" for "Pembrolizumab (Keytruda®)"), has internal capitals, digits or symbols
+  (MedDRA, E-code), or the model linked it at least REPEATED times ("placebo"), so a stray model span such as
+  "primary" cannot spread; skipped forms are listed in the run.
+- A form ending in a letter also matches before a plural "s" ("DLTs"). The span stays the linked form, so a
+  rename mapping for "DLT" applies and the "s" is kept.
 """
 import re
 
@@ -32,10 +35,16 @@ def distinctive(form, concept_names, linked):
             or linked >= REPEATED)
 
 
+def name_head(name):
+    return re.sub(r'\s*\([^()]*\)\s*$', '', name)
+
+
 def pattern(form):
     body = r'\s+'.join(re.escape(part) for part in form.split())
+    plural = 's?' if form[-1:].isalpha() and form[-1:] not in 'sS' else ''
     # Hyphenated compounds ("placebo-controlled", "non-FAS") are different words, not occurrences of the form.
-    return re.compile(r'(?<!\w)(?<!\w-)' + body + r'(?!\w)(?!-\w)', 0 if case_sensitive(form) else re.IGNORECASE)
+    end = r'(?=' + plural + r'(?!\w)(?!-\w))'
+    return re.compile(r'(?<!\w)(?<!\w-)' + body + end, 0 if case_sensitive(form) else re.IGNORECASE)
 
 
 def complete_exact_forms(project):
@@ -55,7 +64,7 @@ def complete_exact_forms(project):
     added, skipped = [], []
     for key in sorted(owners, key=lambda k: (-len(spelling[k]), spelling[k])):
         form, cids = spelling[key], sorted(c for c in owners[key] if c)
-        names = {concepts[c]['name'].casefold() for c in cids if c in concepts}
+        names = {n.casefold() for c in cids if c in concepts for n in (concepts[c]['name'], name_head(concepts[c]['name']))}
         if not cids or not form.strip() or not distinctive(form, names, linked[key]):
             skipped.append(form)
             continue

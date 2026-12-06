@@ -75,6 +75,23 @@ def test_generic_single_words_need_the_name_a_marked_token_or_repeated_links():
     assert sorted(m['block_id'] for m in added(p)) == ['b5', 'b7']
 
 
+def test_plural_s_and_the_name_before_a_parenthetical_are_completed():
+    texts = ['Pembrolizumab (Keytruda®) is given.', 'pembrolizumab and Pembrolizumab-based care',
+             'A DLT occurred.', 'Two DLTs and DLT-related delays; DLTsx is not a plural.',
+             'Stage 2 (Expansion) opens.', 'expansion of the cohort']
+    p = project(texts, [{**concept('c1', 'Pembrolizumab (Keytruda®)'), 'aliases': ['Pembrolizumab']},
+                        {**concept('c2', 'Dose-Limiting Toxicity'), 'aliases': ['DLT']},
+                        {**concept('c3', 'Stage 2 (Expansion)'), 'aliases': ['Expansion']}],
+                [mention('b0', 0, 'Pembrolizumab', 'c1'), mention('b2', 2, 'DLT', 'c2'), mention('b4', 9, 'Expansion', 'c3')])
+    summary = complete_exact_forms(p)
+    got = [(m['block_id'], texts[int(m['block_id'][1:])][m['start']:m['end']]) for m in added(p)]
+    assert got == [('b1', 'pembrolizumab'), ('b3', 'DLT')]  # "-based", "-related" and "DLTsx" are not occurrences.
+    assert texts[3][added(p)[1]['end']] == 's'  # The plural "s" stays outside the span.
+    assert summary['skipped_forms'] == ['Expansion']  # Only the head of "Stage 2 (Expansion)" counts as the name.
+    plan = preview(p, 'c2', {'DLT': 'DLE'})
+    assert sorted(i['block_id'] for i in plan['items'] if i['proposal'] == 'update') == ['b2', 'b3']
+
+
 def test_rename_preview_includes_completed_occurrences():
     texts = ['The PACD is fixed.', 'Events after the PACD are excluded.']
     p = project(texts, [{**concept('c1', 'Primary analysis censoring date'), 'aliases': ['PACD']}], [mention('b0', 4, 'PACD', 'c1')])
