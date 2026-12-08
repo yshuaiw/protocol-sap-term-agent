@@ -2,7 +2,6 @@ import hashlib
 import io
 import json
 import os
-import re
 import zipfile
 from pathlib import Path
 
@@ -18,7 +17,7 @@ from .ai.settings_routes import router as settings_router
 from .ai.review import review_plan
 from .exporting import export_pair
 from .registry import CATEGORIES, build_registry, reindex_after_edits, rescan, uid
-from .revisions import patch_blocks, preview
+from .revisions import changed_numbers, patch_blocks, preview
 from .store import LOCK, Store
 from .project_lifecycle import ProjectOperationMiddleware
 from .project_routes import router as project_router
@@ -262,8 +261,13 @@ def verify_patch_delta(before, after, plan, approved):
                 cursor = item['end']
             pieces.append(text[cursor:])
             expected = ''.join(pieces)
-            if new_blocks[block['id']] != expected or re.findall(r'\d+', text) != re.findall(r'\d+', expected):
-                raise ValueError('Unexpected difference or numerical change detected; nothing committed.')
+            if new_blocks[block['id']] != expected:
+                raise ValueError('Unexpected difference detected; nothing committed.')
+    # Approved spans are the only changes. A proposed update may add or remove a number (a relabel) but never
+    # replace one; a reviewer-approved unresolved occurrence may, because the reviewer decided it.
+    if any(i['id'] in approved and i['proposal'] == 'update' and changed_numbers(i['text'], i['new'])
+           for i in plan['items']):
+        raise ValueError('Unexpected numerical change in a proposed update; nothing committed.')
 
 
 @app.post('/api/projects/{pid}/plans/{plan_id}/apply')

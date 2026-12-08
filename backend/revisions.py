@@ -170,6 +170,17 @@ def occurrence_replacement(mention, block_text, normalized):
     return text, end, new, here, False
 
 
+def approvable(item):
+    """A reviewer may approve a proposed update or an unresolved occurrence; preserved rows stay unchanged.
+
+    Unresolved means the reviewer decides, so an approved one is applied as a reviewer override. Text in a
+    non-editable source (field, tracked revision, embedded image) or an occurrence with no replacement cannot be
+    patched either way.
+    """
+    return (item['proposal'] in ('update', 'unresolved') and item.get('editable', True)
+            and item['new'] != item['text'])
+
+
 def preview(project, concept_id, mappings):
     concept = next((c for c in project['concepts'] if c['id'] == concept_id), None)
     if not concept:
@@ -203,10 +214,11 @@ def preview(project, concept_id, mappings):
             status, reason = 'preserve', 'Possible historical reference; preserved for separate review.'
         elif changed_numbers(text, new):
             status, reason = 'unresolved', 'Numeric label or design value changes need separate review; naming-only execution is blocked.'
-        if not blocks[mention['block_id']].get('editable', True):
+        editable = blocks[mention['block_id']].get('editable', True)
+        if not editable:
             status, reason = 'unresolved', 'This source field, tracked revision or embedded image requires manual source editing.'
         items.append({**mention, 'text': text, 'end': end, 'new': new or text, 'mapped': mapped or text,
-                      'plural': plural, 'proposal': status, 'reason': reason})
+                      'plural': plural, 'proposal': status, 'reason': reason, 'editable': editable})
     return {'id': uid(), 'base_revision': project['revision'], 'concept_id': concept_id,
             'mappings': mappings, 'items': items, 'applied': False}
 
@@ -222,8 +234,9 @@ def patch_blocks(project, plan, approved_ids):
     if not approved_ids:
         raise ValueError('Approve at least one update before applying.')
     approved = [items[i] for i in approved_ids]
-    if any(i['proposal'] != 'update' for i in approved):
-        raise ValueError('Preserved and unresolved occurrences cannot be approved by this naming-only plan.')
+    if any(not approvable(i) for i in approved):
+        raise ValueError('Only proposed updates and unresolved occurrences with an editable replacement can be '
+                         'approved; preserved occurrences stay unchanged.')
     blocks = {b['id']: b for d in project['documents'] for b in d['blocks']}
     grouped = {}
     for item in approved:
@@ -242,9 +255,11 @@ def patch_blocks(project, plan, approved_ids):
         after = before
         for item in reversed(changes):
             after = after[:item['start']] + item['new'] + after[item['end']:]
+            override = item['proposal'] == 'unresolved'
             log.append({'mention_id': item['id'], 'block_id': bid, 'page': item['page'], 'role': item['role'],
                         'region': item['region'], 'old': item['text'], 'new': item['new'], 'start': item['start'],
-                        'reason': item['reason']})
+                        'reason': ('Reviewer approved an unresolved occurrence: ' if override else '') + item['reason'],
+                        'reviewer_override': override})
         blocks[bid]['text'] = after
     plan['applied'] = True
     plan['approved_ids'] = approved_ids

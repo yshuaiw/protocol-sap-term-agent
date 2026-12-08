@@ -114,7 +114,7 @@ def test_registry_changes_do_not_change_documents(client):
     assert not any(c['name'].lower() in ('arm after', 'arm should') for c in p['concepts'])
 
 
-def test_unconfirmed_and_numeric_changes_cannot_be_applied(client):
+def test_unconfirmed_and_numeric_changes_are_not_proposed(client):
     p = create(client)
     cid = next(c['id'] for c in p['concepts'] if c['name'] == 'Arm A')
     p = plan(client, p, cid)
@@ -198,14 +198,15 @@ def test_collision_requires_occurrence_review(client):
     assert next(x for x in r.json()['mentions'] if x['id'] == m['id'])['manual']
 
 
-def test_unresolved_rejected_and_no_change_on_error(client):
+def test_preserved_row_rejected_and_no_change_on_error(client):
     p = create(client)
-    cid = next(c['id'] for c in p['concepts'] if c['name'] == 'Arm A')
+    p, cid = confirm(client, p)
     p = plan(client, p, cid)
+    kept = next(i for i in p['plans'][-1]['items'] if i['proposal'] == 'preserve')
     before = client.get(f"/api/projects/{p['id']}").json()
     r = client.post(f"/api/projects/{p['id']}/plans/{p['plans'][-1]['id']}/apply", json={
-        'revision': p['revision'], 'approved_ids': [p['plans'][-1]['items'][0]['id']], 'coverage_acknowledged': True})
-    assert r.status_code == 400
+        'revision': p['revision'], 'approved_ids': [kept['id']], 'coverage_acknowledged': True})
+    assert r.status_code == 400 and 'preserved' in r.text
     assert client.get(f"/api/projects/{p['id']}").json() == before
 
 

@@ -176,7 +176,12 @@ def reindex_after_edits(project, plan, approved_ids):
         if overlap:
             if len(overlap) != 1 or overlap[0]['id'] != mention['id']:
                 continue
-            mention.update(text=overlap[0]['new'], status='confirmed', manual=True)
+            # Approval decides the link too: an approved unresolved occurrence belongs to the renamed concept.
+            mention.update(text=overlap[0]['new'], status='confirmed', manual=True, concept_id=plan['concept_id'])
+            if plan['concept_id'] not in mention.setdefault('candidates', []):
+                mention['candidates'].append(plan['concept_id'])
+            if overlap[0]['proposal'] == 'unresolved':
+                mention['review_origin'] = 'reviewer'
             mention['end'] = mention['start'] + len(mention['text'])
         mention['start'] += shift
         mention['end'] += shift
