@@ -15,7 +15,7 @@ Hook tests initialize one pristine repository per module and copy its complete f
 
 ## Browser checks by affected flow
 
-| Changed flow | Script under `scripts/` |
+| Changed flow | Script under `scripts/browser/` |
 |---|---|
 | Import, register, approval, new Word, history/transfer | `browser-smoke.cjs` |
 | Provider/model selection and credentials | `browser-settings.cjs` |
@@ -38,7 +38,7 @@ For focused-mode behavior (label scope, ambiguity handling, model-accepted links
 
 For linking request changes, use `tests/test_bounded_linking.py` and `browser-linking.cjs`, plus smoke and cancellation flows when shared orchestration changes. The tests cover all index pages/aliases, full evidence ranges, conflicting matches, exact candidate IDs, seven provider envelopes and cache-only legacy replay. Check completed candidates, index/evidence requests and cache/HTTP counters separately. Reset `/api/workflow-fixture` controls between browser scripts that assert request counts; previous scripts may leave simulated calls in that process. See [bounded linking](bounded-linking.md) for limits.
 
-From the project root, create fixtures with `.venv/Scripts/python.exe scripts/make-fixtures.py`, then start `.venv/Scripts/python.exe scripts/serve-workflow-fixture.py` in a separate terminal. Set `DEMO_URL=http://127.0.0.1:8766` and run `node scripts/<script>`. This fixture supports all listed flows with temporary projects/settings, dummy credentials, scripted provider content and blocked external connections. Run cancellation/explanations last because it configures delays; stop the fixture when finished. Never target real projects or the production demo. The older offline fixture lacks these delay controls.
+From the project root, create fixtures with `.venv/Scripts/python.exe scripts/fixtures/make-fixtures.py`, then start `.venv/Scripts/python.exe scripts/fixtures/serve-workflow-fixture.py` in a separate terminal. Set `DEMO_URL=http://127.0.0.1:8766` and run `node scripts/<script>`. This fixture supports all listed flows with temporary projects/settings, dummy credentials, scripted provider content and blocked external connections. Run cancellation/explanations last because it configures delays; stop the fixture when finished. Never target real projects or the production demo. The older offline fixture lacks these delay controls.
 
 Playwright is separate tooling, resolved through `PLAYWRIGHT_MODULE` or `NODE_PATH`; scripts use installed Edge by default. Screenshots stay under ignored `output/`. `BROWSER_OUTPUT_DIR` applies only to scripts explicitly supporting it.
 
@@ -46,7 +46,7 @@ Playwright is separate tooling, resolved through `PLAYWRIGHT_MODULE` or `NODE_PA
 
 Offline tests block external sockets. Scripted responses verify plumbing/evidence gates, not model quality. Use a live check when relevant provider/prompt/schema/model-call behavior changes or fresh provider evidence is needed. UI layout, documentation and test-fixture cleanup need no new model calls.
 
-| Evidence needed | Script under `scripts/` |
+| Evidence needed | Script under `scripts/live/` |
 |---|---|
 | Synthetic PDF-to-register/review/new-Word/bundle workflow | `live-provider-smoke.py` |
 | Sourced explanations, missing evidence and conflict | `live-explanations-smoke.py` |

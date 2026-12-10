@@ -12,7 +12,6 @@ output/
 tmp/
 Deliverables/
 Protocols/
-Kickoff/
 *.docx
 *.pdf
 *.pptx
@@ -23,6 +22,4 @@ test-results/
 playwright-report/
 *.log
 /docs/
-/Presentation 2.txt
-/Presentation 3.txt
 /API.txt

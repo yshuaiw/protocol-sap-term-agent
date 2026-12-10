@@ -30,7 +30,7 @@ function inventory(folder) {
       }});
     }
     const fixture=await page.request.get(base+'/api/offline-fixture');
-    assert.equal(fixture.status(),200,'Use scripts/serve-offline-fixture.py only');
+    assert.equal(fixture.status(),200,'Use scripts/fixtures/serve-offline-fixture.py only');
     assert.equal((await fixture.json()).simulation,true);
     const root=path.resolve('tmp/offline-ui-projects');
     const sourceFiles=['tmp/fixtures/Protocol.pdf','tmp/fixtures/SAP.pdf'];

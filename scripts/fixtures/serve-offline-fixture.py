@@ -4,7 +4,7 @@ import socket
 import sys
 from pathlib import Path
 
-root = Path(__file__).resolve().parents[1]
+root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root))
 os.environ['TERM_AGENT_DATA'] = str(root / 'tmp' / 'offline-ui-projects')
 os.environ['GROQ_API_KEY'] = 'offline-fixture-key'

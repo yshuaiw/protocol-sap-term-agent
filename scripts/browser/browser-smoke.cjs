@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
   const page = await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:true});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   const fixture=await page.request.get(base+'/api/offline-fixture');
-  assert.equal(fixture.status(),200,'Run this script only against scripts/serve-offline-fixture.py');
+  assert.equal(fixture.status(),200,'Run this script only against scripts/fixtures/serve-offline-fixture.py');
   assert.equal((await fixture.json()).simulation,true,'A simulated transport is required');
   const projectName='Offline simulated UI test '+Date.now();
   const shot = name=>page.screenshot({path:path.join(out,name+'.png'),fullPage:true});

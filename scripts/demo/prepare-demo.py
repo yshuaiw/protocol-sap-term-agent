@@ -4,14 +4,14 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from backend.documents import parse_pdf
 from backend.registry import build_registry
 from backend.store import Store
 
 
 def main():
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     store = Store(root / 'data' / 'projects')
     selections = [('DAPA-CKD_protocol.pdf', 'Protocol', 3, 79), ('DAPA-CKD_SAP.pdf', 'SAP', 1, 30)]
     docs, inputs = [], {}

@@ -24,14 +24,14 @@ def runner(path):
 @pytest.fixture(scope='module')
 def repo_template(tmp_path_factory):
     path = tmp_path_factory.mktemp('pristine hook repository')
-    for name in ('.githooks/pre-commit', 'scripts/check-file-size.py', 'scripts/install-hooks.py'):
+    for name in ('.githooks/pre-commit', 'scripts/hooks/check-file-size.py', 'scripts/hooks/install-hooks.py'):
         target = path / name
-        target.parent.mkdir(exist_ok=True)
+        target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / name, target)
     run = runner(path)
 
     assert run('git', 'init', '-q').returncode == 0
-    assert run(sys.executable, 'scripts/install-hooks.py').returncode == 0
+    assert run(sys.executable, 'scripts/hooks/install-hooks.py').returncode == 0
     assert run('git', 'config', '--get', 'core.hooksPath').stdout.strip() == '.githooks'
     assert run('git', 'add', '.').returncode == 0
     assert run('git', 'commit', '-qm', 'Install guard').returncode == 0
@@ -93,7 +93,7 @@ def test_known_generated_files_and_deletions_are_allowed(repo):
     path, run = repo
     for name in ('pnpm-lock.yaml', 'build/generated.js', 'vendor.min.js'):
         target = path / name
-        target.parent.mkdir(exist_ok=True)
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(b'#' * 25_000)
         assert run('git', 'add', name).returncode == 0
     assert run('git', 'commit', '-qm', 'Generated files').returncode == 0
@@ -105,7 +105,7 @@ def test_known_generated_files_and_deletions_are_allowed(repo):
 def test_installer_preserves_other_hook_configuration(repo):
     _, run = repo
     assert run('git', 'config', '--local', 'core.hooksPath', 'other-hooks').returncode == 0
-    result = run(sys.executable, 'scripts/install-hooks.py')
+    result = run(sys.executable, 'scripts/hooks/install-hooks.py')
     assert result.returncode != 0 and 'retained' in result.stderr
     assert run('git', 'config', '--get', 'core.hooksPath').stdout.strip() == 'other-hooks'
 
@@ -115,7 +115,7 @@ def test_installer_preserves_unconfigured_legacy_hooks(repo):
     assert run('git', 'config', '--local', '--unset', 'core.hooksPath').returncode == 0
     hook = path / '.git/hooks/pre-commit'
     hook.write_text('#!/bin/sh\nexit 0\n')
-    result = run(sys.executable, 'scripts/install-hooks.py')
+    result = run(sys.executable, 'scripts/hooks/install-hooks.py')
     assert result.returncode != 0 and 'retained' in result.stderr
     assert hook.read_text() == '#!/bin/sh\nexit 0\n'
     assert run('git', 'config', '--get', 'core.hooksPath').returncode == 1

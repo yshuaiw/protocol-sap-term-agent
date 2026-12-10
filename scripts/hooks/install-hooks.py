@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def main():
@@ -20,7 +20,7 @@ def main():
         raise RuntimeError('Could not read Git hook configuration.')
     current = configured.stdout.strip()
     if current and current != '.githooks':
-        print('Existing core.hooksPath retained; integrate scripts/check-file-size.py '
+        print('Existing core.hooksPath retained; integrate scripts/hooks/check-file-size.py '
               'into your current pre-commit hook before committing.', file=sys.stderr)
         return 1
     if not current:

@@ -12,4 +12,4 @@ Explicit cancellation still discards the current operation's new results/cache a
 
 Output-limit truncation, refusal/incomplete output, invalid JSON and schema failure now have distinct safe errors with stage information. Partial output is never accepted; no rule/provider fallback or unlimited retry is added. Increasing budgets cannot guarantee that a model will produce complete or semantically correct output. Reported tokens still omit unavailable usage from failed responses.
 
-Offline contracts: `tests/test_run_budgets.py`; browser settings: `scripts/browser-run-budgets.cjs`. See the [verification workflow](verification.md) for check selection. A successful synthetic provider probe does not establish full long-document completion or clinical accuracy.
+Offline contracts: `tests/test_run_budgets.py`; browser settings: `scripts/browser/browser-run-budgets.cjs`. See the [verification workflow](verification.md) for check selection. A successful synthetic provider probe does not establish full long-document completion or clinical accuracy.
