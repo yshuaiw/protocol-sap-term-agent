@@ -96,7 +96,7 @@ For Groq HTTP 400 `json_validate_failed` from strict output, the adapter retries
 
 Use the [verification workflow](guides/verification.md) for commands and the test/browser selection map. Run affected tests while iterating and the full offline suite before delivery. Tests block external connections and use scripted model responses; they verify real local parsing, persistence, approvals and new-file export, not model accuracy.
 
-Setup installs the versioned size hook. Existing checkouts can run `python scripts/hooks/install-hooks.py`; unrelated hooks are retained. The staged-source limit and splitting rule are in [AGENTS.md](AGENTS.md).
+Setup installs the versioned size hook. Existing checkouts can run `python scripts/hooks/install-hooks.py`; unrelated hooks are retained. The hook runs with `TERM_AGENT_HOOK_PYTHON` if set, else the first working Python among the checkout's `.venv`, the main checkout's `.venv` (for linked worktrees), `python3` and `python`. The staged-source limit and splitting rule are in [AGENTS.md](AGENTS.md).
 
 ## Opt-in live sample
 

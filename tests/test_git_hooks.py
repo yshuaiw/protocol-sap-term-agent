@@ -10,11 +10,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def runner(path):
+def runner(path, **overrides):
     env = {**os.environ, 'TERM_AGENT_HOOK_PYTHON': sys.executable,
            'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull,
            'GIT_AUTHOR_NAME': 'Hook Test', 'GIT_AUTHOR_EMAIL': 'hook@example.invalid',
            'GIT_COMMITTER_NAME': 'Hook Test', 'GIT_COMMITTER_EMAIL': 'hook@example.invalid'}
+    env.update(overrides)
+    env = {key: value for key, value in env.items() if value is not None}
 
     def run(*args):
         return subprocess.run(args, cwd=path, env=env, capture_output=True, text=True, encoding='utf-8')
@@ -119,3 +121,59 @@ def test_installer_preserves_unconfigured_legacy_hooks(repo):
     assert result.returncode != 0 and 'retained' in result.stderr
     assert hook.read_text() == '#!/bin/sh\nexit 0\n'
     assert run('git', 'config', '--get', 'core.hooksPath').returncode == 1
+
+
+def fake_python(path, works, marker=None):
+    """An extensionless interpreter for the hook; a broken one exits like the Windows Store alias."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = f'exec "{Path(sys.executable).as_posix()}" "$@"\n' if works else 'exit 49\n'
+    if marker:
+        body = f'echo used >> "{Path(marker).as_posix()}"\n' + body
+    path.write_text('#!/bin/sh\n' + body, newline='\n')
+    path.chmod(0o755)
+
+
+def path_runner(path, bin_dir):
+    """Run Git with no explicit hook interpreter and the fake interpreters first on PATH."""
+    return runner(path, TERM_AGENT_HOOK_PYTHON=None, PATH=f'{bin_dir}{os.pathsep}{os.environ["PATH"]}')
+
+
+def test_hook_skips_a_broken_python_stub(repo, tmp_path):
+    path, _ = repo
+    marker = tmp_path / 'python-used.txt'
+    fake_python(tmp_path / 'bin/python3', works=False)
+    fake_python(tmp_path / 'bin/python', works=True, marker=marker)
+    run = path_runner(path, tmp_path / 'bin')
+    (path / 'small.py').write_text('# small\n')
+    assert run('git', 'add', 'small.py').returncode == 0
+    result = run('git', 'commit', '-qm', 'Fallback interpreter')
+    assert result.returncode == 0, result.stderr
+    assert marker.exists()
+
+
+def test_hook_reports_when_no_python_works(repo, tmp_path):
+    path, _ = repo
+    for name in ('python3', 'python'):
+        fake_python(tmp_path / 'bin' / name, works=False)
+    run = path_runner(path, tmp_path / 'bin')
+    (path / 'small.py').write_text('# small\n')
+    assert run('git', 'add', 'small.py').returncode == 0
+    result = run('git', 'commit', '-qm', 'Must fail')
+    assert result.returncode != 0 and 'no working Python found' in result.stderr
+    assert run('git', 'log', '--format=%s').stdout.splitlines() == ['Install guard']
+
+
+def test_linked_worktree_uses_the_main_checkout_venv(repo, tmp_path):
+    path, _ = repo
+    marker = tmp_path / 'main-venv-used.txt'
+    fake_python(path / '.venv/bin/python', works=True, marker=marker)
+    for name in ('python3', 'python'):
+        fake_python(tmp_path / 'bin' / name, works=False)
+    linked = tmp_path / 'linked worktree'
+    assert runner(path)('git', 'worktree', 'add', '-q', '-b', 'side', str(linked)).returncode == 0
+    run = path_runner(linked, tmp_path / 'bin')
+    (linked / 'small.py').write_text('# small\n')
+    assert run('git', 'add', 'small.py').returncode == 0
+    result = run('git', 'commit', '-qm', 'Worktree commit')
+    assert result.returncode == 0, result.stderr
+    assert marker.exists()

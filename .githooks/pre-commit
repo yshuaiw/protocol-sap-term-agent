@@ -1,14 +1,18 @@
 #!/bin/sh
 set -eu
 cd "$(git rev-parse --show-toplevel)"
+check=scripts/hooks/check-file-size.py
 if [ -n "${TERM_AGENT_HOOK_PYTHON:-}" ]; then
-    exec "$TERM_AGENT_HOOK_PYTHON" scripts/hooks/check-file-size.py
-elif [ -x .venv/Scripts/python.exe ]; then
-    exec .venv/Scripts/python.exe scripts/hooks/check-file-size.py
-elif [ -x .venv/bin/python ]; then
-    exec .venv/bin/python scripts/hooks/check-file-size.py
-elif command -v python3 >/dev/null 2>&1; then
-    exec python3 scripts/hooks/check-file-size.py
-else
-    exec python scripts/hooks/check-file-size.py
+    exec "$TERM_AGENT_HOOK_PYTHON" "$check"
 fi
+# A linked worktree has no .venv of its own; fall back to the main checkout's.
+main=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)
+for py in .venv/Scripts/python.exe .venv/bin/python \
+          "$main/.venv/Scripts/python.exe" "$main/.venv/bin/python" python3 python; do
+    # Skip missing interpreters and stubs such as the Windows Store python3 alias.
+    if "$py" -c 'import sys' >/dev/null 2>&1; then
+        exec "$py" "$check"
+    fi
+done
+echo 'pre-commit: no working Python found; set TERM_AGENT_HOOK_PYTHON to a Python interpreter.' >&2
+exit 1
