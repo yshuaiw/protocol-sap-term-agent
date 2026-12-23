@@ -257,14 +257,17 @@ def test_visual_route_transcribes_only_textless_pages_without_network(tmp_path):
     run = {}
     doc['pages'][0]['images'] = 1
     enrich_visual_text({'documents': [doc]}, tmp_path, client, run)
-    # A page with a text layer is reported, not transcribed (image text is unsupported content).
-    assert run['visual_units_completed'] == 0 and not script.calls
-    assert any('image objects on pages 1 were not transcribed' in gap for gap in run['coverage_gaps'])
+    # A page with a text layer: its image text is read for rename reports only and never becomes a block.
+    blocks = len(doc['blocks'])
+    assert run['visual_units_completed'] == 1 and len(script.calls) == 1
+    assert any('image objects on pages 1 are read for rename reports only' in gap for gap in run['coverage_gaps'])
+    assert len(doc['blocks']) == blocks and doc['image_text'] == []
     doc['pages'][0]['words'] = 0  # A scan-like page without a text layer is transcribed.
     run = {}
     enrich_visual_text({'documents': [doc]}, tmp_path, client, run)
     assert run['visual_units_completed'] == 1
-    assert script.calls[0]['messages'][1]['content'][1]['type'] == 'image_url'
+    assert script.calls[1]['messages'][1]['content'][1]['type'] == 'image_url'
+    script.calls[:] = script.calls[1:]
     assert script.calls[0]['model'] == client.settings.vision_model
 
 

@@ -139,16 +139,14 @@ def test_approved_subset_exports_exact_differences_and_roundtrips(client):
     assert sum(m['text'] == 'Investigational Arm A' for m in revised['mentions']) == 2
     report = revised['exports'][-1]['verification']
     assert report['verified'] and report['approved_delta_match']
-    assert all(d['source_pages_retained'] == 0 and not d['page_image_appendix_included']
-               and d['original_source_hashes_match'] for d in report['documents'])
+    assert all(d['suggestions'] == 1 and d['original_source_hashes_match'] for d in report['documents'])
     assert len(report['approved_changes']) == 2
     before = {b['id']: b['text'] for d in p['documents'] for b in d['blocks']}
     after = {b['id']: b['text'] for d in revised['documents'] for b in d['blocks']}
     assert sum(before[k] != v for k, v in after.items()) == 2
     for role in ('Protocol', 'SAP'):
-        response = client.get(f"/api/projects/{p['id']}/exports/{revised['exports'][-1]['id']}/{role}_revised.docx")
-        assert response.status_code == 200
-        assert zipfile.is_zipfile(io.BytesIO(response.content))
+        response = client.get(f"/api/projects/{p['id']}/exports/{revised['exports'][-1]['id']}/{role}_suggested_changes.pdf")
+        assert response.status_code == 200 and response.content[:5] == b'%PDF-'
     data = client.get(f"/api/projects/{p['id']}/bundle").content
     imported = client.post('/api/bundles', files={'file': ('project.zip', data)}).json()
     assert imported['id'] != p['id']

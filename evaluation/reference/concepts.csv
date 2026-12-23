@@ -1,0 +1,118 @@
+﻿pair_id,concept_id,canonical_name,category,aliases,defined_on
+P01,P01-C001,Dapagliflozin 10 mg,treatment,"Dapagliflozin|dapagliflozin|dapagliflozin 10 mg|10 mg|Forxiga™|Farxiga™|10 mg, of dapagliflozin|active IP|10 mg dapagliflozin",Protocol p80
+P01,P01-C002,Placebo,treatment,placebo|matching placebo|Matching placebo,Protocol p83
+P01,P01-C003,Dapagliflozin 5 mg,treatment,5 mg dose of dapagliflozin|5 mg|dapagliflozin 5 mg,Protocol p87
+P01,P01-C004,Visit 1,visit,visit 1,Protocol p90
+P01,P01-C005,Visit 2,visit,visit 2,Protocol p90
+P01,P01-C006,Premature treatment discontinuation visit,visit,premature treatment discontinuation visit|PTDV,Protocol p90
+P01,P01-C007,Study closure visit,visit,SCV|study closure visit|Study closing visit|study closure visits,Protocol p81
+P01,P01-C008,Primary analysis censoring date,visit,study end date|SED|Study end date|PACD|Primary analyses censoring date|primary analysis censoring date|common censoring date,Protocol p84
+P01,P01-C009,Primary composite endpoint,endpoint,composite endpoint|primary composite endpoint|primary endpoints|primary endpoint|primary events|primary variable|primary outcome measure|Primary outcome measure|primary variable (s)|primary outcome measures|primary efficacy endpoint|Primary variable|primary efficacy variable|primary event,Protocol p86
+P01,P01-C010,CV death,endpoint,Cardiovascular Mortality|CV mortality|CV deaths|CV Death,Protocol p83
+P01,P01-C011,KDQOL-36,endpoint,Kidney Disease Quality of Life-36|KDQOL™-36|Kidney Disease and Quality of Life,Protocol p91
+P01,P01-C012,EQ-5D-5L,endpoint,EuroQol five-dimensional five-level questionnaire|EQ5D-5L,Protocol p91
+P01,P01-C013,End stage renal disease,endpoint,end stage renal disease|ESRD|End Stage Renal Disease,Protocol p86
+P01,P01-C014,Full analysis set,label,full analysis set|FAS,Protocol p88
+P01,P01-C015,Data Monitoring Committee,label,DMC|Data monitoring committee,Protocol p83
+P01,P01-C016,Clinical Event Adjudication,label,CEA|Clinical event adjudication|clinical event adjudication,Protocol p86
+P01,P01-C017,Discontinuation of investigational product due to adverse event,label,DAE|Discontinuation of investigational product (IP) due to adverse event|DAEs|AE is the reason for permanent discontinuation from IP|Adverse events leading to discontinuation|Adverse event leading to discontinuation of investigational product|Discontinuation of IP due to Adverse Events|adverse events leading discontinuation|AEs leading discontinuation,Protocol p82
+P01,P01-C018,Adverse events of interest,label,adverse event of interest|AE of interest|adverse event (AE) of interest|AEs of interest|Adverse events (AEs) of interest|AESI|adverse events (AEs) of interest|AE of special interest,Protocol p81
+P01,P01-C019,Withdrawal of consent,label,Withdrawal of informed consent|complete withdrawal from the study|completely withdrawn from study|withdraw from the study|withdrawal of consent|withdraws consent|withdraws from participation in the study|withdrawn their informed consent|informed consent has been withdrawn completely|withdrawal of informed consent|withdrawn consent|WoC|withdrawal from study|withdraw consent,Protocol p90
+P02,P02-C001,Personalized tumor neoantigen peptides,treatment,Personalized Tumor Neoantigen Peptides|Neo-RCC|personalized tumor neoantigen peptides|personalized neoantigen peptides|vaccine|Neoantigen Vaccine|neoantigen vaccine|peptide vaccine|personalized vaccine|Neoantigen vaccine,Protocol p1
+P02,P02-C002,Pembrolizumab,treatment,pembrolizumab|Keytruda®,Protocol p1
+P02,P02-C003,Stage 1,treatment,initial safety cohort|Safety Assessment|Cohort 1|Safety Assessment Cohort|initial,Protocol p1
+P02,P02-C004,Stage 2,treatment,expansion cohort|Expansion|Expansion Cohort|expansion,Protocol p1
+P02,P02-C005,Screening Period,visit,screening,Protocol p4
+P02,P02-C006,Priming Phase,visit,priming,Protocol p3
+P02,P02-C007,Objective Response Rate,endpoint,objective response rate|ORR|objective response rates,Protocol p4
+P02,P02-C008,Progression-Free Survival,endpoint,progression-free survival|PFS,Protocol p4
+P02,P02-C009,Neoantigen-specific T-cell response,endpoint,Cmax|Tmax|AUC|response duration|neoantigen-specific T-cell response|Time to maximum response|Area under the T-cell response-time curve|half-life (t1/2)|Half-life of T-cell response,Protocol p4
+P02,P02-C010,FACT-G,endpoint,Quality of life|Functional Assessment of Cancer Therapy-General|Quality of Life,Protocol p16
+P02,P02-C011,Full Analysis Set,label,FAS,SAP p20
+P02,P02-C012,Dose-Limiting Toxicity,label,DLT|DLTs,Protocol p7
+P02,P02-C013,Treatment-Emergent Adverse Event,label,treatment-emergent adverse events|TEAEs|TEAE|Treatment-emergent adverse events,Protocol p4
+P02,P02-C014,Immune-Related Adverse Event,label,immune-related adverse events|irAEs|immune-related adverse event|irAE|immune-related AEs|Immune-related adverse events,Protocol p6
+P02,P02-C015,Data Safety Monitoring Board,label,DSMB|Safety Monitoring Committee,Protocol p17
+P03,P03-C001,MPC,treatment,Mesenchymal Precursor Cells|MESENCHYMAL PRECURSOR CELLS|MPCs|mesenchymal precursor cells|study product|Study Product|Mesenchymal precursor cells,"Protocol p10 (abbreviation list), p16; SAP p72, p74"
+P03,P03-C002,Group 1,treatment,,Protocol p12
+P03,P03-C003,Group 2,treatment,,Protocol p12
+P03,P03-C004,Control,treatment,control|cryoprotective media,"Protocol p12, p27; SAP p75"
+P03,P03-C005,treatment intervention,treatment,Treatment Intervention|study intervention|TREATMENT INTERVENTION|Treatment intervention|Study-Intervention|study-intervention,Protocol p27
+P03,P03-C006,Pre-Implant,visit,pre-implant|Pre-implant,Protocol p47
+P03,P03-C007,Vital Status Follow-Up,visit,Vital Status Follow-up|vital status follow-up|vital status assessment,Protocol p55
+P03,P03-C008,index hospitalization,visit,Index Hospitalization|LVAD implant hospitalization|VAD Implant Admission,Protocol p13
+P03,P03-C009,wean assessment,visit,Wean Assessment|weaning assessment|wean assessments,Protocol p54
+P03,P03-C010,primary efficacy endpoint,endpoint,primary endpoint|Primary Efficacy Endpoint|primary efficacy outcome,Protocol p12
+P03,P03-C011,primary safety endpoint,endpoint,Primary Safety Endpoint,Protocol p12
+P03,P03-C012,survival to cardiac transplantation,endpoint,Survival to cardiac transplantation|Survival to Cardiac Transplantation|survival to cardiac transplant,Protocol p12
+P03,P03-C013,6MWT,endpoint,Six Minute Walk|Six Minute Walk Test|6 Minute walk test|6- minute Walk|6-minute walk|6-Min Walk|6 Minute Walk Test|6-Minute Walk|Six minute walk test|6-min walk,"Protocol p10 (abbreviation list), p31; SAP p72"
+P03,P03-C014,anti-HLA antibody sensitization,endpoint,anti-HLA sensitization|Anti-HLA antibody sensitization|Anti-HLA Antibody Sensitization|Anti-HLA antibody sensitivity|anti-HLA antibody sensitivity|Anti-HLA Antibody Sensitivity,Protocol p12
+P03,P03-C015,readmissions,endpoint,Hospital Readmissions|Readmission|Hospital Readmission|Readmissions|hospital readmission|hospital readmissions|readmission,Protocol p13
+P03,P03-C016,TEAE,endpoint,Treatment-emergent Adverse Events|TEAEs|Treatment-emergent Adverse Event,"SAP p72 (abbreviation list), p93"
+P03,P03-C017,ITT population,label,ITT|Intention To Treat|Intent-to-Treat,"SAP p72 (abbreviation list), p75"
+P03,P03-C018,safety population,label,Safety Population|Safety population,SAP p75
+P03,P03-C019,DSMB,label,Data and Safety Monitoring Board|data safety monitoring board,Protocol p10 (abbreviation list); SAP p72
+P03,P03-C020,EAC,label,Event Adjudication Committee,Protocol p10 (abbreviation list); SAP p72
+P03,P03-C021,DCC,label,Data Coordinating Center,Protocol p10 (abbreviation list); SAP p72
+P03,P03-C022,Biospecimen Core Lab,label,Biospecimen Core Laboratory|Biorepository Core Lab,Protocol p63
+P03,P03-C023,SF12,label,Short Form 12|SF-12|SF 12,"Protocol p13; SAP p77 (""Short Form 12 (SF12)"")"
+P03,P03-C024,BTT,label,Bridge to transplant|bridge-to-transplant|bridge to transplant|bridge to cardiac transplantation|bridge to transplantation|Bridge to Transplant,Protocol p10 (abbreviation list); SAP p72
+P03,P03-C025,DT,label,Destination therapy|destination therapy|Destination Therapy,Protocol p10 (abbreviation list); SAP p72
+P04,P04-C001,Cohort 7,label,,"Protocol p3, p24 (Table 1)"
+P04,P04-C002,pre-screening,visit,prescreening|Pre-screening,"Protocol p10, p53"
+P04,P04-C003,Cycle 1 Day 1,visit,"Cycle 1, Day 1",Protocol p54 (6.3.1)
+P04,P04-C004,Cycle 1 Day 15,visit,Cycle1 Day 15,Protocol p57 (6.4.2)
+P04,P04-C005,EOT,visit,End of Treatment|end of treatment,"Protocol p18 (abbreviation list), p57; SAP p5 (abbreviation list)"
+P04,P04-C006,LTEP,visit,long-term extension phase|Long-term Extension Phase,"Protocol p4, p19 (abbreviation list)"
+P04,P04-C007,Survival Follow-up,visit,survival follow-up|Survival follow-up,Protocol p58 (6.6.2)
+P04,P04-C008,ORR,endpoint,objective response rate|Objective Response Rate|cORR,"Protocol p2, p19 (abbreviation list); SAP p5 (abbreviation list), p7, p17"
+P04,P04-C009,DCR,endpoint,Disease control rate|Disease Control Rate|disease control rate,"Protocol p2, p18 (abbreviation list)"
+P04,P04-C010,DOR,endpoint,Duration of response|Duration of Response|duration of response,"Protocol p2, p18 (abbreviation list)"
+P04,P04-C011,PFS,endpoint,Progression-free survival|Progression-free Survival|progression-free survival,"Protocol p2, p19 (abbreviation list)"
+P04,P04-C012,OS,endpoint,Overall survival|Overall Survival|overall survival,"Protocol p2, p19 (abbreviation list)"
+P04,P04-C013,HRQoL,endpoint,health-related quality of life|Health-Related Quality of Life|Health-related quality of life,"Protocol p3, p19 (abbreviation list)"
+P04,P04-C014,SMC,label,Safety Monitoring Committee,"Protocol p3, p20 (abbreviation list), p28"
+P04,P04-C015,response-evaluable set,label,Response-Evaluable analysis set|Response Evaluable Set|response evaluable set,Protocol p11; SAP p10
+P04,P04-C016,safety analysis set,label,Safety Analysis set|Safety Analysis Set|safety set,Protocol p11; SAP p10
+P04,P04-C017,full analysis set,label,Full Analysis Set|FAS,SAP p10
+P04,P04-C018,PK analysis set,label,PK Analysis Set|pharmacokinetics analysis set,"SAP p10, p22"
+P04,P04-C019,EQ-5D-5L,label,European Quality of Life 5-Dimension 5-Level|EQ-5D,"Protocol p3, p18 (abbreviation list)"
+P04,P04-C020,ICR,label,independent central review,"Protocol p9, p19 (abbreviation list)"
+P04,P04-C021,AESI,label,AEs of special interest|AESIs|adverse events of special interest|adverse event of special interest|Adverse Events of Special Interest,Protocol p18 (abbreviation list); SAP p5
+P04,P04-C022,TEAE,label,Treatment-Emergent Adverse Events|treatment-emergent AEs|treatment emergent adverse event|treatment-emergent adverse event|TEAEs|treatment emergent adverse events|treatment emergent AEs,"SAP p6 (abbreviation list), Appendix B"
+P04,P04-C023,Stage 1,label,,Protocol p3
+P04,P04-C024,Stage 2,label,,Protocol p3
+P04,P04-C025,PPoS,label,predictive probability of success,"Protocol p11, p19 (abbreviation list)"
+P05,P05-C001,BI 1569912,treatment,,Protocol p68
+P05,P05-C002,placebo,treatment,Placebo|placebos,Protocol p72
+P05,P05-C003,Visit 1,visit,Screening Visit|Screening visit|screening visit|screening visits,Protocol p881
+P05,P05-C004,EoT Visit,visit,End of Treatment|End of treatment|EoT|EoT visit,Protocol p1464
+P05,P05-C005,EoS Visit,visit,End of Study|End of study|End of trial|EoS|end of study|end of trial,Protocol p1467
+P05,P05-C006,Week 6,visit,,Protocol p835
+P05,P05-C007,primary endpoint,endpoint,Change from baseline in MADRS total score at Week 6|Change from baseline in Montgomery-Åsberg Depression Rating Scale (MADRS) total score at Week 6|PRIMARY ENDPOINT(S)|Primary endpoint|Primary endpoint(s)|change from baseline in MADRS total score at Week 6|change from baseline in Montgomery-Åsberg Depression Rating Scale (MADRS) total score at Week 6|change from baseline to Week 6 in MADRS total score,Protocol p835
+P05,P05-C008,MADRS,endpoint,MADRS-SIGMA|Montgomery Åsberg Depression Rating Scale|Montgomery-Åsberg Depression Rating Scale|SIGMA|Structured Interview Guide for the MADRS|Structured Interview Guide for the Montgomery-Åsberg Depression Rating Scale|structured interview guide for the Montgomery Asberg Depression Rating Scale,Protocol p543
+P05,P05-C009,PAS,label,Primary analysis set,Protocol p1486
+P05,P05-C010,TS,label,Treated set,Protocol p1485
+P05,P05-C013,SAE,label,SAEs|Serious AEs|Serious adverse event|serious AE|serious AEs|serious adverse events,Protocol p615
+P05,P05-C014,HDRS-17,label,HDRS-SIGH-D|Hamilton Depression Rating Scale-17|Structured Interview Guide for the Hamilton Depression Rating Scale,Protocol p501
+P05,P05-C018,Residual effect period,visit,REP,SAP p343
+P05,P05-C023,Adverse event of special interest,label,AESIs|Adverse events of special interest|AESI,Protocol p1278
+P05,P05-C026,BI 1569912 5 mg,treatment,5 mg|5 mg BI|5 mg BI 1569912|BI 1569912 (5 mg)|BI 1569912 once daily (5 mg),Protocol p975
+P05,P05-C027,BI 1569912 10 mg,treatment,10 mg|10 mg BI|10 mg BI 1569912|BI 1569912 (10 mg)|BI 1569912 once daily (10 mg),Protocol p976
+P05,P05-C028,BI 1569912 20 mg,treatment,20 mg|20 mg BI|20 mg BI 1569912|BI 1569912 (20 mg)|BI 1569912 once daily (20 mg),Protocol p977
+P05,P05-C029,Treatment discontinuation,label,IMP discontinuation|Discontinuation of trial treatment|discontinuation of treatment|discontinuation of the IMP|treatment discontinuation|discontinuation of trial IMP,Protocol p899
+P06,P06-C001,Simultaneous group,treatment,Simultaneous|simultaneous,Protocol p96
+P06,P06-C002,Sequential group,treatment,Sequential|Sequential Group|Sequential Groups|Sequential groups|Sequential vaccination groups|sequential|sequential group,Protocol p96
+P06,P06-C003,saline placebo,treatment,Placebo|normal saline|placebo|saline|saline injection,SAP p86
+P06,P06-C004,Vaccination Visit 1,visit,Visit 1|Visits 1|first vaccination visit|visit 1|visits 1,Protocol p96
+P06,P06-C005,Vaccination Visit 2,visit,Visit 2|Visits 2|second vaccination visit,Protocol p96
+P06,P06-C007,POM1a,endpoint,"Comparison of the proportion of participants reporting at least one solicited reactogenicity event to include fever, chills, myalgia, or arthralgia of moderate or greater severity in the Simultaneous group with the Sequential group within 1-7 days following Vaccination Visit 1 visit during which participants receive either IIV4 or placebo with an mRNA COVID-19 vaccine|Comparison of the proportion of participants reporting at least one solicited reactogenicity event to include fever, chills, myalgia, or arthralgia of moderate or greater severity in the Simultaneous group with the Sequential group within 1-7 days following both Vaccination Visit 1 and Vaccination Visit 2|Primary Outcome Measure|primary statistical endpoint",SAP p49
+P06,P06-C008,SOM1a,endpoint,"Comparison of the proportion of participants reporting at least one solicited reactogenicity event to include fever, chills, myalgia, or arthralgia of moderate or greater severity in the Simultaneous group with the Sequential group within 1-7 days following Vaccination Visit 1 visit during which participants receive either IIV4 or placebo with an mRNA COVID-19 vaccine",SAP p51
+P06,P06-C009,SOM2a,endpoint,"Comparison of the proportion of participants reporting at least one solicited reactogenicity event to include fever, chills, myalgia, or arthralgia of moderate or greater severity in the Simultaneous group with the Sequential group within 1-7 days following Vaccination Visit 2 during which participants receive either IIV4 or placebo without an mRNA COVID-19 vaccine",SAP p52
+P06,P06-C010,Full Analysis Population 1,label,,SAP p95
+P06,P06-C011,Full Analysis Population 2,label,,SAP p97
+P06,P06-C012,Immunogenicity Population,label,Immunogenicity Populations,SAP p99
+P06,P06-C013,HRQOL,label,Health-Related Quality of Life|health related quality of life|health-related quality of life,Protocol p97
+P06,P06-C019,SD-IIV4,treatment,standard dose IIV4|standard dose egg-based IIV4|standard dose influenza vaccine|standard-dose influenza vaccine|standard-dose vaccine,Protocol p452
+P06,P06-C020,HD-IIV4,treatment,Fluzone High-Dose|HD-4|High-Dose quadrivalent influenza vaccine|High-dose influenza vaccine|high-dose IIV4|high-dose influenza vaccine|high-dose quadrivalent influenza vaccine|high-dose vaccine|quadrivalent high-dose inactivated influenza vaccine,Protocol p452
+P06,P06-C026,EQ-5D-5L,endpoint,EuroQOL 5 dimensions-5 level|five-level version of EQ-5D,Protocol p1173

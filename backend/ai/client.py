@@ -18,7 +18,7 @@ from .throughput_policy import legacy_effort, output_budget, requested_effort
 from .prompts import SYSTEM, TASKS
 from .request_limits import REQUEST_LIMITER
 from .cache_identity import CacheIdentity
-from .response_errors import OutputError, ModelError, provider_error, rejects_reasoning, retry_delay  # noqa: F401 (re-exported)
+from .response_errors import OutputError, ModelError, UnusableAnswer, provider_error, rejects_reasoning, retry_delay  # noqa: F401 (re-exported)
 from ..operations import CURRENT, check, wait
 
 
@@ -87,11 +87,13 @@ class ModelClient:
                 return None
             raise ModelError('Model payload is too large. Reduce batch size; content was not silently truncated.')
         simulation = isinstance(self.transport, httpx.MockTransport)
-        prompt_version = {'discovery': 'discovery-v8-no-topic-headings', 'linking': 'linking-v2-compact-refs',
-                          'explanation_scan': 'explanation-v2-occurrences', 'interpretation': 'interpretation-v4-requested-spelling',
-                          'rename_review': 'rename-review-v2-naming-scope'}.get(stage, 'prompt-v1')
+        prompt_version = {'discovery': 'discovery-v9-product-names', 'linking': 'linking-v2-compact-refs',
+                          'explanation_scan': 'explanation-v2-occurrences', 'interpretation': 'interpretation-v6-request-forms',
+                          'rename_review': 'rename-review-v10-companion-documents'}.get(stage, 'prompt-v1')
         if stage in ('linking_scan', 'linking_verify', 'linking_create'):
-            prompt_version = 'linking-v4-merged-forms'
+            prompt_version = 'linking-v5-referent'
+        if stage == 'linking_merge':
+            prompt_version = 'merge-v1-referent'
         effort = requested_effort(provider, model, stage, settings.reasoning)
         config = settings.provenance()
         if effort != legacy_effort(provider, model, stage):
@@ -207,7 +209,7 @@ class ModelClient:
                     reason = 'failed schema validation'
                 except (ValueError, TypeError):
                     reason = 'contained invalid JSON'
-                raise ModelError(f'{PROVIDERS[provider]["name"]} response {reason}; stage={stage}; output budget={output_tokens} tokens. Provider content withheld; no partial response or rule fallback was accepted.') from None
+                raise UnusableAnswer(f'{PROVIDERS[provider]["name"]} response {reason}; stage={stage}; output budget={output_tokens} tokens. Provider content withheld; no partial response or rule fallback was accepted.') from None
             except ModelError:
                 raise
             except (ValueError, KeyError, IndexError, TypeError, AttributeError):

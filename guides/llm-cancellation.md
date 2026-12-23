@@ -1,6 +1,6 @@
 # Stop LLM work
 
-The workspace's **Active LLM operations** panel lists register generation, explanation updates, naming interpretation, replacement review and semantic audits. Click **Cancel LLM operation** to stop a task. The panel is visible across views and discovers active tasks after a page reload. Closing or refreshing the browser does **not** cancel or automatically restart work.
+The workspace's **Active LLM operations** panel lists register generation, explanation updates, naming interpretation, replacement review and semantic audits. Click **Cancel LLM operation** to stop a task. The panel is visible across views and discovers active tasks after a page reload. While something runs it stays pinned to the top of the window as the page scrolls (`frontend/src/RunStatus.jsx`), and says that editing is paused when the open project is the one being processed; saving, applying and exporting show the same pinned bar without a cancel button. Closing or refreshing the browser does **not** cancel or automatically restart work.
 
 Cancellation immediately prevents subsequent model calls/retries once accepted, interrupts app RPM/cooldown waits, discards late responses, and prevents final persistence. While an HTTP call or local processing is still running, the panel says **Cancelling…**. It reports completion only after local work exits and cleanup finishes. Synchronous in-flight HTTP work may need to return or time out first; this feature does not guarantee immediate remote termination, refunds or erasure of provider usage/logs.
 

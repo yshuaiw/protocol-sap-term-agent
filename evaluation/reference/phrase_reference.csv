@@ -1,0 +1,131 @@
+﻿pair_id,request_id,phrase_id,role,page,phrase_context,mention_ids,expected_phrase
+P01,P01-R02,P01-F0001,Protocol,121,visit 2 and 7,P01-M0391,Randomization Visit and visit 7
+P01,P01-R02,P01-F0002,Protocol,133,"visit 2, 5, PTDV and SCV",P01-M0480,"Randomization Visit, visit 5, PTDV and SCV"
+P01,P01-R03,P01-F0003,Protocol,115,a premature treatment discontinuation visit (PTDV),P01-M0333|P01-M0334,an Early Treatment Discontinuation Visit (ETDV)
+P01,P01-R03,P01-F0004,Protocol,116,a PTDV should be done,P01-M0347,an ETDV should be done
+P01,P01-R03,P01-F0005,Protocol,116,a PTDV should be performed,P01-M0351,an ETDV should be performed
+P01,P01-R03,P01-F0006,Protocol,126,a PTDV,P01-M0427,an ETDV
+P01,P01-R04,P01-F0007,Protocol,127,an SCV visit,P01-M0436,an EOSV
+P01,P01-R04,P01-F0008,Protocol,127,their SCV visit,P01-M0439,their EOSV
+P01,P01-R07,P01-F0009,Protocol,86,CV or renal death,,cardiovascular or renal death
+P01,P01-R07,P01-F0010,Protocol,102,CV/renal death,,cardiovascular/renal death
+P01,P01-R07,P01-F0011,Protocol,105,CV or renal death,,cardiovascular or renal death
+P01,P01-R07,P01-F0012,Protocol,129,CV or non-CV death,,cardiovascular death or non-CV death
+P01,P01-R07,P01-F0013,SAP,37,CV or renal death,,cardiovascular or renal death
+P01,P01-R07,P01-F0014,SAP,42,CV/renal death,,cardiovascular/renal death
+P01,P01-R07,P01-F0015,SAP,45,an CV death,P01-M0844,a cardiovascular death
+P01,P01-R06,P01-F0016,SAP,32,PRIMARY AND SECONDARY VARIABLES,,PRIMARY ENDPOINT AND SECONDARY VARIABLES
+P01,P01-R06,P01-F0017,SAP,44,primary and secondary variables,,primary endpoint and secondary variables
+P01,P01-R06,P01-F0018,SAP,45,PRIMARY AND SECONDARY VARIABLES,,PRIMARY ENDPOINT AND SECONDARY VARIABLES
+P04,P04-R01,P04-F0001,Protocol,3,"Cohorts 1 to 5, and 7",,"Cohorts 1 to 5, and Cohort 7-NSCLC"
+P04,P04-R01,P04-F0002,Protocol,11,Cohorts 1 to 5 and 7,,Cohorts 1 to 5 and Cohort 7-NSCLC
+P04,P04-R14,P04-F0003,Protocol,28,An SMC Charter,P04-M0187,A DMC Charter
+P04,P04-R01,P04-F0004,Protocol,77,Cohorts 1 to 5 and 7,,Cohorts 1 to 5 and Cohort 7-NSCLC
+P04,P04-R01,P04-F0005,Protocol,80,Cohorts 1 to 5 and 7,,Cohorts 1 to 5 and Cohort 7-NSCLC
+P04,P04-R01,P04-F0006,Protocol,83,Cohorts 1 to 5 and 7,,Cohorts 1 to 5 and Cohort 7-NSCLC
+P04,P04-R14,P04-F0007,SAP,9,An SMC Charter,P04-M0434,A DMC Charter
+P04,P04-R01,P04-F0008,SAP,11,Cohorts  1  to  5  and  7,,Cohorts  1  to  5  and  Cohort 7-NSCLC
+P04,P04-R01,P04-F0009,SAP,15,in  Cohorts  1  to  5  and  7,,in  Cohorts  1  to  5  and  Cohort 7-NSCLC
+P04,P04-R01,P04-F0010,SAP,15,for  Cohorts  1  to  5  and  7,,for  Cohorts  1  to  5  and  Cohort 7-NSCLC
+P04,P04-R01,P04-F0011,SAP,16,cohort  5+7,,cohort  5+Cohort 7-NSCLC
+P05,P05-R03,P05-F0001,Protocol,881,screening visit (Visit 1),P05-M0226|P05-M0227,Screening Visit
+P05,P05-R05,P05-F0002,Protocol,248,a EoS Visit,P05-M0086,an End of Study Visit
+P05,P05-R06,P05-F0003,Protocol,1464,treatment Week 6,P05-M0427,Study Week 6 of treatment
+P05,P05-R13,P05-F0005,Protocol,1268,An SAE,P05-M0325,A Serious AE
+P05,P05-R13,P05-F0006,Protocol,1275,an SAE,P05-M0327,a Serious AE
+P05,P05-R13,P05-F0007,Protocol,1330,an SAE,P05-M0358,a Serious AE
+P05,P05-R01,P05-F0008,Protocol,1584,BI-Plac,P05-M0536,BI-1569912-Plac
+P05,P05-R02,P05-F0009,Protocol,1584,BI-Plac,P05-M0537,BI-matching placebo
+P05,P05-R29,P05-F0010,Protocol,248,IMP discontinuation date,P05-M0087,the date of discontinuation of study treatment
+P05,P05-R29,P05-F0011,Protocol,860,early IMP discontinuation date,P05-M0218,date of early discontinuation of study treatment
+P06,P06-R04,P06-F0001,Protocol,29,"Visit 1, 2 and 3",P06-M0004,"Immunization Visit 1, Visit 2 and Visit 3"
+P06,P06-R05,P06-F0002,Protocol,29,"Visit 1, 2 and 3",,"Visit 1, Immunization Visit 2 and Visit 3"
+P06,P06-R04,P06-F0003,Protocol,96,Vaccination Visit 1 and 2,P06-M0021,Immunization Visit 1 and Visit 2
+P06,P06-R05,P06-F0004,Protocol,96,Vaccination Visit 1 and 2,,Vaccination Visit 1 and Immunization Visit 2
+P06,P06-R04,P06-F0005,Protocol,96,the first vaccination visit,P06-M0025,Immunization Visit 1
+P06,P06-R04,P06-F0007,Protocol,99,Vaccination Visit 1 visit,P06-M0061,Immunization Visit 1
+P06,P06-R04,P06-F0008,Protocol,99,the first vaccination visit,P06-M0068,Immunization Visit 1
+P06,P06-R04,P06-F0009,Protocol,101,the first vaccination visit,P06-M0082,Immunization Visit 1
+P06,P06-R04,P06-F0010,Protocol,420,Vaccination Visit 1 and 2,P06-M0118,Immunization Visit 1 and Visit 2
+P06,P06-R05,P06-F0011,Protocol,420,Vaccination Visit 1 and 2,,Vaccination Visit 1 and Immunization Visit 2
+P06,P06-R04,P06-F0012,Protocol,423,the first vaccination visit,P06-M0129,Immunization Visit 1
+P06,P06-R04,P06-F0013,Protocol,424,Vaccination Visit 1 visit,P06-M0133,Immunization Visit 1
+P06,P06-R04,P06-F0014,Protocol,428,the first vaccination visit,P06-M0148,Immunization Visit 1
+P06,P06-R04,P06-F0016,Protocol,439,the first vaccination visit,P06-M0175,Immunization Visit 1
+P06,P06-R04,P06-F0018,Protocol,498,"Visit 1, 2 and 3",P06-M0216,"Immunization Visit 1, Visit 2 and Visit 3"
+P06,P06-R05,P06-F0019,Protocol,498,"Visit 1, 2 and 3",,"Visit 1, Immunization Visit 2 and Visit 3"
+P06,P06-R04,P06-F0020,Protocol,650,"Visits 1, 2, and 3",P06-M0229,"Immunization Visit 1, Visit 2, and Visit 3"
+P06,P06-R05,P06-F0021,Protocol,650,"Visits 1, 2, and 3",,"Visit 1, Immunization Visit 2, and Visit 3"
+P06,P06-R04,P06-F0022,Protocol,651,"Visit 1, 2 and 3",P06-M0230,"Immunization Visit 1, Visit 2 and Visit 3"
+P06,P06-R05,P06-F0023,Protocol,651,"Visit 1, 2 and 3",,"Visit 1, Immunization Visit 2 and Visit 3"
+P06,P06-R04,P06-F0024,Protocol,784,"Visits 1, 2, and 3",P06-M0243,"Immunization Visit 1, Visit 2, and Visit 3"
+P06,P06-R05,P06-F0025,Protocol,784,"Visits 1, 2, and 3",,"Visit 1, Immunization Visit 2, and Visit 3"
+P06,P06-R04,P06-F0026,Protocol,785,"Visit 1, 2 and 3",P06-M0244,"Immunization Visit 1, Visit 2 and Visit 3"
+P06,P06-R05,P06-F0027,Protocol,785,"Visit 1, 2 and 3",,"Visit 1, Immunization Visit 2 and Visit 3"
+P06,P06-R04,P06-F0028,Protocol,1046,"Visits 1, 2 and 3",P06-M0340,"Immunization Visit 1, Visit 2 and Visit 3"
+P06,P06-R05,P06-F0029,Protocol,1046,"Visits 1, 2 and 3",,"Visit 1, Immunization Visit 2 and Visit 3"
+P06,P06-R04,P06-F0030,Protocol,1047,"Study Visits 1, 2 and 3",P06-M0342,"Immunization Visit 1, Study Visit 2 and Visit 3"
+P06,P06-R05,P06-F0031,Protocol,1047,"Study Visits 1, 2 and 3",,"Study Visit 1, Immunization Visit 2 and Visit 3"
+P06,P06-R04,P06-F0033,Protocol,1213,Vaccination Visit 1 and 2,P06-M0393,Immunization Visit 1 and Visit 2
+P06,P06-R05,P06-F0034,Protocol,1213,Vaccination Visit 1 and 2,,Vaccination Visit 1 and Immunization Visit 2
+P06,P06-R04,P06-F0035,Protocol,1214,for visits 1 and 2,P06-M0396,for Immunization Visit 1 and visit 2
+P06,P06-R05,P06-F0036,Protocol,1214,for visits 1 and 2,,for visit 1 and Immunization Visit 2
+P06,P06-R04,P06-F0037,Protocol,1214,after visits 1 and 2,P06-M0401,after Immunization Visit 1 and visit 2
+P06,P06-R05,P06-F0038,Protocol,1214,after visits 1 and 2,,after visit 1 and Immunization Visit 2
+P06,P06-R04,P06-F0039,Protocol,1216,visits 1 and 2,P06-M0407,Immunization Visit 1 and visit 2
+P06,P06-R05,P06-F0040,Protocol,1216,visits 1 and 2,,visit 1 and Immunization Visit 2
+P06,P06-R04,P06-F0041,Protocol,1220,the first vaccination visit,P06-M0413,Immunization Visit 1
+P06,P06-R04,P06-F0042,Protocol,1226,"one for each visit 1, 2, and 3",P06-M0422,"one for each Immunization Visit 1, visit 2, and visit 3"
+P06,P06-R05,P06-F0043,Protocol,1226,"one for each visit 1, 2, and 3",,"one for each visit 1, Immunization Visit 2, and visit 3"
+P06,P06-R04,P06-F0044,SAP,31,Vaccination Visit 1 and 2,P06-M0469,Immunization Visit 1 and Visit 2
+P06,P06-R05,P06-F0045,SAP,31,Vaccination Visit 1 and 2,,Vaccination Visit 1 and Immunization Visit 2
+P06,P06-R04,P06-F0046,SAP,34,the first vaccination visit,P06-M0475,Immunization Visit 1
+P06,P06-R04,P06-F0048,SAP,49,Vaccination Visit 1 visit,P06-M0506,Immunization Visit 1
+P06,P06-R04,P06-F0049,SAP,51,Vaccination Visit 1 visit,P06-M0512,Immunization Visit 1
+P06,P06-R04,P06-F0050,SAP,53,the first vaccination visit,P06-M0520,Immunization Visit 1
+P06,P06-R04,P06-F0051,SAP,65,the first vaccination visit,P06-M0534,Immunization Visit 1
+P06,P06-R04,P06-F0053,SAP,109,Vaccination Visit 1 and 2,P06-M0608,Immunization Visit 1 and Visit 2
+P06,P06-R05,P06-F0054,SAP,109,Vaccination Visit 1 and 2,,Vaccination Visit 1 and Immunization Visit 2
+P06,P06-R04,P06-F0055,SAP,110,for visits 1 and 2,P06-M0611,for Immunization Visit 1 and visit 2
+P06,P06-R05,P06-F0056,SAP,110,for visits 1 and 2,,for visit 1 and Immunization Visit 2
+P06,P06-R04,P06-F0057,SAP,110,after visits 1 and 2,P06-M0616,after Immunization Visit 1 and visit 2
+P06,P06-R05,P06-F0058,SAP,110,after visits 1 and 2,,after visit 1 and Immunization Visit 2
+P06,P06-R04,P06-F0059,SAP,112,visits 1 and 2,P06-M0622,Immunization Visit 1 and visit 2
+P06,P06-R05,P06-F0060,SAP,112,visits 1 and 2,,visit 1 and Immunization Visit 2
+P06,P06-R04,P06-F0061,SAP,117,the first vaccination visit,P06-M0628,Immunization Visit 1
+P06,P06-R04,P06-F0062,SAP,118,the first vaccination visit,P06-M0633,Immunization Visit 1
+P06,P06-R04,P06-F0063,SAP,122,"one for each visit 1, 2, and 3",P06-M0647,"one for each Immunization Visit 1, visit 2, and visit 3"
+P06,P06-R05,P06-F0064,SAP,122,"one for each visit 1, 2, and 3",,"one for each visit 1, Immunization Visit 2, and visit 3"
+P06,P06-R04,P06-F0065,SAP,228,"for each visit 1, 2, and 3",P06-M0661,"for each Immunization Visit 1, visit 2, and visit 3"
+P06,P06-R05,P06-F0066,SAP,228,"for each visit 1, 2, and 3",,"for each visit 1, Immunization Visit 2, and visit 3"
+P06,P06-R04,P06-F0067,SAP,240,the Vaccination Visit 1,P06-M0670,Immunization Visit 1
+P06,P06-R05,P06-F0068,Protocol,96,the second vaccination visit,P06-M0029,Immunization Visit 2
+P06,P06-R05,P06-F0069,Protocol,96,the first and second vaccination visit and third vaccination visit,P06-M0033,the first vaccination visit and Immunization Visit 2 and third vaccination visit
+P06,P06-R05,P06-F0070,Protocol,100,the second vaccination visit during,P06-M0070,Immunization Visit 2 during
+P06,P06-R05,P06-F0071,Protocol,100,the second vaccination visit which,P06-M0078,Immunization Visit 2 which
+P06,P06-R05,P06-F0072,Protocol,425,the second vaccination visit,P06-M0138,Immunization Visit 2
+P06,P06-R05,P06-F0073,Protocol,427,the first and second vaccination visit and third vaccination visit,P06-M0147,the first vaccination visit and Immunization Visit 2 and third vaccination visit
+P06,P06-R05,P06-F0074,Protocol,428,the second vaccination visit,P06-M0150,Immunization Visit 2
+P06,P06-R05,P06-F0075,Protocol,435,the second vaccination visit which,P06-M0164,Immunization Visit 2 which
+P06,P06-R05,P06-F0076,Protocol,1047,"Visits 2, 3, and 4",P06-M0345,"Immunization Visit 2, Visit 3, and Visit 4"
+P06,P06-R05,P06-F0077,Protocol,1085,"Visits 2, 3, and 4",P06-M0347,"Immunization Visit 2, Visit 3, and Visit 4"
+P06,P06-R05,P06-F0078,Protocol,1132,"During Visits 2, 3, 4",P06-M0348,"During Immunization Visit 2, Visit 3, Visit 4"
+P06,P06-R05,P06-F0079,Protocol,1132,"Visits 2, 3, 4, 5, and 6",P06-M0349,"Immunization Visit 2, Visit 3, Visit 4, Visit 5, and Visit 6"
+P06,P06-R05,P06-F0080,Protocol,1222,the second vaccination visit,P06-M0417,Immunization Visit 2
+P06,P06-R05,P06-F0081,Protocol,1225,the first and second vaccination visit and third vaccination visit,P06-M0421,the first vaccination visit and Immunization Visit 2 and third vaccination visit
+P06,P06-R05,P06-F0082,SAP,35,the second vaccination visit,P06-M0479,Immunization Visit 2
+P06,P06-R05,P06-F0083,SAP,36,the first and second vaccination visit and third vaccination visit,P06-M0483,the first vaccination visit and Immunization Visit 2 and third vaccination visit
+P06,P06-R05,P06-F0084,SAP,54,the second vaccination visit,P06-M0522,Immunization Visit 2
+P06,P06-R05,P06-F0085,SAP,60,the second vaccination visit which,P06-M0530,Immunization Visit 2 which
+P06,P06-R05,P06-F0086,SAP,119,the second vaccination visit,P06-M0637,Immunization Visit 2
+P06,P06-R05,P06-F0087,SAP,120,the second vaccination visit,P06-M0642,Immunization Visit 2
+P06,P06-R05,P06-F0088,SAP,121,the first and second vaccination visit and third vaccination visit,P06-M0646,the first vaccination visit and Immunization Visit 2 and third vaccination visit
+P06,P06-R04,P06-F0089,Protocol,100,the first vaccination,P06-M0076,Immunization Visit 1
+P06,P06-R04,P06-F0090,Protocol,435,the first vaccination,P06-M0162,Immunization Visit 1
+P06,P06-R04,P06-F0091,SAP,59,the first vaccination,P06-M0528,Immunization Visit 1
+P06,P06-R04,P06-F0092,Protocol,96,the first and second vaccination visit and third vaccination visit,P06-M0032,Immunization Visit 1 and the second vaccination visit and third vaccination visit
+P06,P06-R04,P06-F0093,Protocol,427,the first and second vaccination visit and third vaccination visit,P06-M0146,Immunization Visit 1 and the second vaccination visit and third vaccination visit
+P06,P06-R04,P06-F0094,Protocol,1225,the first and second vaccination visit and third vaccination visit,P06-M0420,Immunization Visit 1 and the second vaccination visit and third vaccination visit
+P06,P06-R04,P06-F0095,SAP,36,the first and second vaccination visit and third vaccination visit,P06-M0482,Immunization Visit 1 and the second vaccination visit and third vaccination visit
+P06,P06-R04,P06-F0096,SAP,121,the first and second vaccination visit and third vaccination visit,P06-M0645,Immunization Visit 1 and the second vaccination visit and third vaccination visit
+P06,P06-R04,P06-F0097,SAP,226,the first vaccination visit,P06-M0658,Immunization Visit 1

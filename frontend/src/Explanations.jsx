@@ -1,16 +1,7 @@
 import React, {useState} from 'react';
 import {api} from './api';
-import {projectPath,downloadPath} from './paths';
+import {projectPath, sourcePath} from './paths';
 import {regionLabel, sourceSlice} from './sourceText';
-
-export function ExplanationActions({project,run,busy}) {
-  const latest=project.ai_runs?.filter(r=>r.explanations).at(-1)?.explanations;
-  return <section className="explanation-actions"><h2>Document-sourced explanations</h2>
-    <p>Run sourced explanations per concept from its details; updating all can take many requests on long documents. Every assertion needs source review.</p>
-    {latest&&<p>Last explanation update: {latest.status} · {Object.entries(latest.counts).map(([k,v])=>`${k.replaceAll('_',' ')}: ${v}`).join(' · ')}</p>}
-    <button disabled={busy||!project.concepts.length} onClick={()=>run(()=>api(projectPath(project)+'/ai/explanations','POST',{revision:project.revision}),'Explanation update saved. Review sources, conflicts and incomplete items.')}>Update explanations for all concepts</button>
-  </section>;
-}
 
 export function Explanations({project,concept,run,busy}) {
   const explanation=concept.explanation;
@@ -18,7 +9,7 @@ export function Explanations({project,concept,run,busy}) {
   return <section className="explanations"><h2>Explanation and supporting sources</h2>
     {!explanation&&<p>{concept.definition?'Discovery definition (model suggestion, unverified).':'No sourced explanation yet.'}</p>}
     {concept.definition&&!explanation&&<blockquote>{concept.definition}</blockquote>}
-    {source&&!explanation&&<p className="muted">First occurrence: {source.role} · {sourceDoc?.format==='docx'?'DOCX':'PDF p'+source.page} · {regionLabel(source.region)} · <a href={downloadPath(project,`/documents/${source.doc_id}/source`)+`#page=${source.page}`} target="_blank" rel="noreferrer">View source</a></p>}
+    {source&&!explanation&&<p className="muted">First occurrence: {source.role} · {sourceDoc?.format==='docx'?'DOCX':'PDF p'+source.page} · {regionLabel(source.region)} · <a href={sourcePath(project,source.doc_id)+`#page=${source.page}`} target="_blank" rel="noreferrer">View source</a></p>}
     <button disabled={busy} onClick={()=>run(()=>api(projectPath(project)+'/ai/explanations','POST',{revision:project.revision,concept_ids:[concept.id]}),'Sourced explanation saved for this concept. Review each claim against its source.')}>{explanation?'Update sourced explanation':'Generate sourced explanation'}</button>
     {explanation&&<>
       <p><strong>{({needs_review:'Needs evidence review',conflict:'Conflicting explanations — decision required',partial:'Partially completed',not_found:'No supported explanation found'})[explanation.status]||explanation.status}</strong></p>
@@ -53,7 +44,7 @@ function Claim({project,concept,claim,run,busy}) {
         <blockquote>{e.quote}</blockquote><p className="muted">Proposed support: {e.support}</p>
         {e.evidence_kind==='visual_transcription'&&<p>Visually unverified model transcription — check the original.</p>}
         {e.text_version==='working_after_edits'&&<p>Quote from current project text after approved edits. The immutable original retains its earlier wording.</p>}
-        <a href={downloadPath(project,`/documents/${e.doc_id}/source`)+`#page=${e.page}`} target="_blank" rel="noreferrer">View explanation source</a>
+        <a href={sourcePath(project,e.doc_id)+`#page=${e.page}`} target="_blank" rel="noreferrer">View explanation source</a>
         <details><summary>Exact text location</summary><p>Block {e.block_id} · Unicode characters {e.start}–{e.end}</p></details>
       </div>;
     })}

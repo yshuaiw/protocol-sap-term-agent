@@ -181,9 +181,13 @@ def generate_registry(project, client, run):
     candidates, lookup = discover(project, client, run)
     from .linking import link_registry
     link_registry(project, candidates, client, run)
+    from .merging import merge_duplicates
+    merge_duplicates(project, client, run)
     from .completion import complete_exact_forms
     check()
     run['exact_form_completion'] = complete_exact_forms(project)
+    from .spelled_forms import add_spelled_forms
+    run['spelled_forms'] = add_spelled_forms(project)
     project['engine'] = client.settings.provider + '-ai-v1'
     gaps = bool(run.get('unprocessed'))
     run.update(status='completed_with_gaps' if gaps else 'completed', concepts=len(project['concepts']),

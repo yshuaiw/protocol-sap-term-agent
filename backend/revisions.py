@@ -1,5 +1,10 @@
 import re
 from collections import Counter
+from .definition_forms import keep_definitions
+from .document_history import history_blocks
+from .image_reports import image_reports
+from .mapping_forms import context_words_case
+from .phrase_forms import extra_rows, repeated_head
 from .registry import matches, uid
 
 NUMBER = r'\d+(?:\.\d+)?'
@@ -16,6 +21,9 @@ def changed_numbers(old, new):
 
 
 WORD = re.compile(r'[^\W\d_]+')
+# "previous studies" or "the original consent form" say nothing about a name; the AI review judges other history.
+FORMER_NAME = re.compile(r'\b(formerly|previously (known|called|named|referred)|(version|amendment) history)\b', re.I)
+FORMER = re.compile(r'\b(historical|former)\s+$', re.I)  # directly before the name: "Historical Arm A"
 SMALL = {'a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with'}
 
 
@@ -29,10 +37,10 @@ def fixed(text, word):
 def case_style(text):
     """'lower', 'sentence' or 'title' from the plain words of an occurrence; None when it has no plain words or mixes."""
     plain = [w.group() for w in WORD.finditer(text) if not fixed(text, w)]
-    if all(w.islower() for w in plain) and len(plain) > 1:
-        return 'lower'
+    if plain and all(w.islower() for w in plain):
+        return 'lower'  # one lowercase word ("reaching ESRD") is not a sentence start
     if len(plain) < 2:
-        return None  # one plain word ("Visit 2", "placebo") does not show a case style
+        return None  # one capitalized word ("Visit 2") may be a sentence start: no case style
     capital = [w[0].isupper() and w[1:].islower() for w in plain]
     if not capital[0]:
         return None
@@ -58,12 +66,22 @@ def restyle(new, style):
     return ''.join(out)
 
 
+def own_capitals(new):
+    """True when the replacement capitalizes a plain word after its first ("End of Study Visit", "Enrollment Visit
+    (enrollment)"): the request wrote the name with capitals. A capital first word alone may just start a sentence."""
+    plain = [w.group() for w in WORD.finditer(new) if not fixed(new, w)]
+    return any(w[0].isupper() for w in plain[1:])
+
+
 def replacement_case(occurrence, form, new):
     """The mapped replacement in this occurrence's case.
 
-    A lowercase occurrence gets a lowercase replacement. An occurrence spelled exactly like the mapped form keeps
-    the replacement as requested, unless the replacement is all lowercase and so shows no case of its own.
+    A replacement the request writes with capitals keeps them everywhere, also at a lowercase occurrence (a name is
+    spelled one way). Otherwise a lowercase occurrence gets a lowercase replacement, and an occurrence spelled exactly
+    like the mapped form keeps the replacement as requested unless it is all lowercase and so shows no case of its own.
     """
+    if own_capitals(new):
+        return context_words_case(occurrence, new)
     style = case_style(occurrence)
     if style == 'lower' or occurrence != form or case_style(new) == 'lower':
         return restyle(new, style)
@@ -170,6 +188,64 @@ def occurrence_replacement(mention, block_text, normalized):
     return text, end, new, here, False
 
 
+ARTICLE = re.compile(r'(?<![\w-])(an?|An?|AN?)\s+$')
+CONSONANT_SOUND = ('uni', 'use', 'usu', 'eu', 'one', 'once')
+
+
+def article_for(new):
+    """'a' or 'an' before the replacement, or None when the sound is not clear from spelling (a number first)."""
+    word = re.match(r'[^\W\d_][\w-]*', new)
+    if not word:
+        return None
+    w = word.group()
+    letters = re.sub(r'[^A-Za-z]', '', w)
+    if len(re.findall(r'[A-Z]', w)) >= 2 and sum(c.isupper() for c in letters) * 2 >= len(letters):
+        return 'an' if w[0].upper() in 'AEFHILMNORSX' else 'a'  # spelled out: an ETDV, an FAS, a DSMB
+    if w.lower().startswith(CONSONANT_SOUND):
+        return 'a'
+    return 'an' if w[0].lower() in 'aeiou' or w.lower().startswith(('hour', 'honest', 'honor', 'honour')) else 'a'
+
+
+def with_article(block_text, start, text, new):
+    """(start, text, new) extended over a preceding a/an that the replacement needs changed ("a PTDV" -> "an ETDV")."""
+    found = ARTICLE.search(block_text[:start])
+    wanted = article_for(new)
+    if not found or not wanted or found.group(1).lower() == wanted:
+        return start, text, new
+    old = found.group(1)
+    if old[0].isupper() and not re.search(r'(^|[.:;!?\u2022\uf0b7(])\s*$', block_text[:found.start(1)]):
+        return start, text, new  # a capital "A" mid-sentence is a label ("Cohort A"), not an article
+    article = wanted.upper() if old.isupper() and len(old) > 1 else wanted.capitalize() if old[0].isupper() else wanted
+    gap = block_text[found.end(1):start]
+    return found.start(1), old + gap + text, article + gap + new
+
+
+LABEL = re.compile(r'(?P<head>[^\W\d_][\w-]*(?:\s+[^\W\d_][\w-]*)*?)\s+\d+')
+LISTED = re.compile(r'(?P<sep>\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+)(?P<num>\d+)\b(?![.\d]*\s*(?:%|mg|ml|days?|weeks?|months?))')
+
+
+def with_listed_numbers(block_text, end, text, new):
+    """(end, text, new) extended over a list that shares the renamed label's head word ("visit 2 and 7").
+
+    The renamed item leaves the other numbers without their head, so the head is written out for each
+    ("Randomization Visit and visit 7"). Only "," / "and" / "or" lists of bare numbers right after a singular
+    "<head> <number>" label; ranges ("visits 2 to 4") and quantities are left alone.
+    """
+    label = LABEL.fullmatch(text)
+    if not label or label.group('head').lower().endswith('s') or re.search(r'\d$', new):
+        return end, text, new
+    pos, added = end, ''
+    while True:
+        found = LISTED.match(block_text, pos)
+        if not found:
+            break
+        added += found.group('sep') + label.group('head') + ' ' + found.group('num')
+        pos = found.end()
+    if pos == end:
+        return end, text, new
+    return pos, text + block_text[end:pos], new + added
+
+
 def approvable(item):
     """A reviewer may approve a proposed update or an unresolved occurrence; preserved rows stay unchanged.
 
@@ -181,7 +257,19 @@ def approvable(item):
             and item['new'] != item['text'])
 
 
-def preview(project, concept_id, mappings):
+SCOPES = ('both', 'Protocol', 'SAP')
+
+
+def preview(project, concept_id, mappings, scope='both'):
+    """Update, preserve or unresolved for every occurrence of the concept (or with it as a candidate).
+
+    scope: the one document a request limits the rename to ("In the SAP, ..."), else 'both'. Occurrences whose
+    spelling has no mapping, outside that document, or inside a document-history zone are preserved: the
+    request does not change them, whatever their link status. A mapped form nested inside a longer mention of
+    another concept is listed too (nested_forms); its link status is the containing mention's.
+    """
+    if scope not in SCOPES:
+        raise ValueError('Scope must be both, Protocol or SAP.')
     concept = next((c for c in project['concepts'] if c['id'] == concept_id), None)
     if not concept:
         raise ValueError('Unknown concept.')
@@ -197,30 +285,50 @@ def preview(project, concept_id, mappings):
         raise ValueError('Provide at least one replacement mapping.')
     items = []
     blocks = {b['id']: b for d in project['documents'] for b in d['blocks']}
-    for mention in project['mentions']:
-        if concept_id not in mention['candidates'] and mention['concept_id'] != concept_id:
-            continue
-        text, end, mapped, new, plural = occurrence_replacement(mention, blocks[mention['block_id']]['text'], normalized)
+    history = history_blocks(project)
+    own = [m for m in project['mentions'] if concept_id in m['candidates'] or m['concept_id'] == concept_id]
+    for mention in own + extra_rows(project, concept_id, normalized, own, replacement_case):
+        nested = 'nested_in' in mention
+        linked = mention['status'] == 'confirmed' and (nested or mention['concept_id'] == concept_id)
+        phrase = mention.get('phrase_replacement')
+        text, end, mapped, new, plural = ((mention['text'], mention['end'], phrase, phrase, False) if phrase else
+                                          occurrence_replacement(mention, blocks[mention['block_id']]['text'], normalized))
         status, reason = 'update', 'Confirmed concept link and explicit replacement mapping.'
-        if mention['status'] == 'preserve' and mention['concept_id'] == concept_id:
+        if phrase:
+            reason = 'Coordinated phrase that shares a part of the renamed form; only the renamed part changes.'
+        elif nested:
+            reason = f"Part of the longer name \"{mention['container_text']}\" of another concept; only the renamed words change."
+        if mention['status'] == 'preserve' and (nested or mention['concept_id'] == concept_id):
             status, reason = 'preserve', 'Reviewer explicitly chose to preserve this occurrence.'
-        elif mention['concept_id'] != concept_id or mention['status'] != 'confirmed':
-            status, reason = 'unresolved', 'Concept association has not been confirmed, or this spelling is ambiguous.'
         elif not new or new == text:
             status, reason = 'preserve', 'No replacement requested for this form, or it already has the requested spelling.'
+        elif scope != 'both' and mention['role'] != scope:
+            status, reason = 'preserve', f'The request limits the rename to the {scope}.'
+        elif mention['block_id'] in history:
+            status, reason = 'preserve', 'Document history or summary of changes describes earlier versions; preserved.'
+        elif not linked:
+            status, reason = 'unresolved', 'Concept association has not been confirmed, or this spelling is ambiguous.'
         elif any(m.start() <= mention['start'] and m.end() >= end for m in matches(mention['context'], new)):
             status, reason = 'preserve', 'This occurrence is already within the requested replacement form.'
-        elif re.search(r'\b(previous|formerly|historical|original|version history|amendment history)\b', mention['context'], re.I):
-            status, reason = 'preserve', 'Possible historical reference; preserved for separate review.'
+        elif FORMER_NAME.search(mention['context']) or FORMER.search(mention['context'][:mention['start']]):
+            status, reason = 'preserve', 'The text explains a former name or the version history; preserved for separate review.'
         elif changed_numbers(text, new):
             status, reason = 'unresolved', 'Numeric label or design value changes need separate review; naming-only execution is blocked.'
+        start = mention['start']
+        if new and new != text and not nested:  # a nested edit stays inside its container
+            source = blocks[mention['block_id']]['text']
+            end, text = repeated_head(source, end, text, new, normalized)
+            end, text, new = with_listed_numbers(source, end, text, new)
+            start, text, new = with_article(source, start, text, new)
         editable = blocks[mention['block_id']].get('editable', True)
         if not editable:
             status, reason = 'unresolved', 'This source field, tracked revision or embedded image requires manual source editing.'
-        items.append({**mention, 'text': text, 'end': end, 'new': new or text, 'mapped': mapped or text,
+        items.append({**mention, 'start': start, 'text': text, 'end': end, 'new': new or text, 'mapped': mapped or text,
                       'plural': plural, 'proposal': status, 'reason': reason, 'editable': editable})
+    keep_definitions(project, items, normalized)
     return {'id': uid(), 'base_revision': project['revision'], 'concept_id': concept_id,
-            'mappings': mappings, 'items': items, 'applied': False}
+            'mappings': mappings, 'scope': scope, 'items': items, 'applied': False,
+            'image_reports': image_reports(project, normalized, scope)}
 
 
 def patch_blocks(project, plan, approved_ids):

@@ -1,10 +1,11 @@
 import React, {useEffect, useState} from 'react';
 import {api} from './api';
+import {offeredMode} from './processingMode';
 import {RateLimitSettings} from './RateLimitSettings';
 import {RunBudgetSettings} from './RunBudgetSettings';
 import {ThroughputSettings} from './ThroughputSettings';
 
-const selected = c => Object.fromEntries(['provider', 'model', 'vision_provider', 'vision_model', 'pdf_mode'].map(k => [k, c[k]]));
+const selected = c => ({...Object.fromEntries(['provider', 'model', 'vision_provider', 'vision_model'].map(k => [k, c[k]])), pdf_mode: offeredMode(c.pdf_mode)});
 
 export function ApiSettings({onClose}) {
   const [config, setConfig] = useState(null), [draft, setDraft] = useState(null);
@@ -37,15 +38,13 @@ export function ApiSettings({onClose}) {
           <fieldset disabled={busy}><legend>Visual tasks</legend>
             <label>Visual provider<select aria-label="Visual provider" value={draft.vision_provider} onChange={e=>providerChange('vision_provider', 'vision_model', e.target.value)}>{Object.entries(config.providers).filter(([,p])=>p.image_input).map(([id,p])=><option key={id} value={id}>{p.name}</option>)}</select></label>
             <label>Visual model<input required maxLength={150} value={draft.vision_model} onChange={e=>setDraft({...draft, vision_model:e.target.value})}/></label>
-            <p className="muted">Page images, embedded images and supported native PDF input. Transcriptions require source review.</p>
+            <p className="muted">Page images and embedded images. Transcriptions require source review.</p>
           </fieldset>
         </div>
         <label>Default document processing<select value={draft.pdf_mode} disabled={busy} onChange={e=>setDraft({...draft, pdf_mode:e.target.value})}>
           <option value="text">Extracted text only</option>
           <option value="vision">Text + page images</option>
-          <option value="native" disabled={!config.providers[draft.vision_provider]?.native_pdf}>Text + original PDF</option>
         </select></label>
-        {draft.pdf_mode === 'native' && <p className="callout">The original PDF is sent once per selected page, with that page as the transcription target. Other pages in the original file are also sent. Limit: 15 MiB per original. This can use substantially more tokens. Model page attribution remains unverified.</p>}
         <p className="muted">Model IDs are editable examples; confirm availability and prices with your provider. Text-only mode reports image coverage gaps. DOCX is read locally; embedded images use the visual provider.</p>
         <p>Credential, quota, model-access and budget errors stop the operation. Other failed batches are retried as configured below, then listed as unprocessed; rerunning retries only those (accepted batches are cached). Switch providers here and start a new operation manually. Cross-provider resume is not supported.</p>
         <button className="primary" disabled={busy}>Save task settings</button>

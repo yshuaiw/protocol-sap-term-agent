@@ -9,13 +9,15 @@ LOCKFILES = {
     'poetry.lock', 'uv.lock', 'Pipfile.lock', 'Cargo.lock', 'requirements-lock.txt',
 }
 GENERATED_DIRS = {'node_modules', 'dist', 'build', '__pycache__', '.venv'}
+DATA_DIR = 'evaluation/reference/'  # reference tables are data, not source
 GENERATED_SUFFIXES = ('.min.js', '.min.css', '.map', '.generated.py', '.generated.js', '.generated.ts')
 
 
 def exempt(name):
     path = PurePosixPath(name)
     return (path.name in LOCKFILES or bool(set(path.parts[:-1]) & GENERATED_DIRS)
-            or name.endswith(GENERATED_SUFFIXES))
+            or name.endswith(GENERATED_SUFFIXES)
+            or (name.startswith(DATA_DIR) and path.suffix == '.csv'))
 
 
 def git(*args):

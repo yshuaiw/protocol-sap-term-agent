@@ -7,7 +7,7 @@ import contextvars
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
-from .response_errors import ModelError
+from .response_errors import ModelError, UnusableAnswer
 from ..operations import CURRENT, Cancelled, check
 
 
@@ -29,6 +29,20 @@ def with_retries(client, work):
             client._pending_cache = None  # An unaccepted response from this attempt is discarded.
             if exc.fatal or not getattr(exc, 'retryable', True) or attempt + 1 == attempts:
                 raise
+
+
+def ask_again_once(client, work):
+    """For single calls outside run_units: repeat work() once, only after an answer in an unusable format.
+
+    Network, rate-limit, credential and budget errors are not repeated; settings.retries 0 disables it."""
+    try:
+        return work()
+    except UnusableAnswer:
+        client._pending_cache = None
+        if not client.settings.retries:
+            raise
+    check()
+    return work()
 
 
 def run_units(client, items, work, progress=None, isolate=True, retry=True, label=None):

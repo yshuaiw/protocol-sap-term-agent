@@ -1,8 +1,8 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {api} from './api';
-const names={'ai/generate':'Register generation','ai/explanations':'Explanation update','ai/interpret':'Naming request interpretation','ai/audit':'Semantic audit','plans':'Replacement review'};
+const names={'ai/generate':'Register generation','ai/explanations':'Explanation update','ai/interpret':'Naming request interpretation','ai/audit':'AI meaning check','plans':'Replacement review'};
 
-export function OperationPanel({onSettled,onActivity}) {
+export function OperationPanel({onSettled,onActivity,locked}) {
   const [operations,setOperations]=useState([]),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const previous=useRef([]),callback=useRef(onSettled),requested=useRef(new Set());
   const activity=useRef(onActivity);activity.current=onActivity;
@@ -37,7 +37,7 @@ export function OperationPanel({onSettled,onActivity}) {
   }
   if(!operations.length&&!error&&!notice)return null;
   return <section className="operation-panel" aria-label="LLM operations">
-    {operations.length>0&&<><strong>Active LLM operations</strong><p>Only explicit cancellation stops these tasks. Refreshing or closing the page keeps them running. Submitted requests may still consume tokens; spent tokens cannot be recovered.</p></>}
+    {operations.length>0&&<div className="operation-head"><strong>Active LLM operations</strong>{locked&&<span>Editing is paused until this finishes.</span>}<details><summary>About cancelling</summary><p>Only explicit cancellation stops these tasks. Refreshing or closing the page keeps them running. Submitted requests may still consume tokens; spent tokens cannot be recovered.</p></details></div>}
     {operations.map(op=><div className="operation-row" key={op.id}>
       <span>{names[op.kind]||op.kind} · {op.stage.replaceAll('_',' ')} · {op.status}{op.project_id&&<small>{op.project_name||'Project'} · {op.project_id.slice(0,8)}</small>}{op.progress?.candidates_total != null && <small>Linking: {op.progress.candidates_completed}/{op.progress.candidates_total} candidates · Index pages {op.progress.index_pages_current_checked||0}/{op.progress.index_pages_current||0} · Cache hits {op.progress.cache_hits||0} · HTTP attempts {op.progress.http_attempts||0}</small>}{op.progress?.units_total != null && <small>{op.progress.units_label}: {op.progress.units_completed}/{op.progress.units_total}{op.progress.units_failed ? ` · ${op.progress.units_failed} failed after retries` : ''} · Cache hits {op.progress.cache_hits||0} · HTTP attempts in this run {op.progress.http_attempts||0}</small>}</span>
       <button disabled={op.status!=='running'} onClick={()=>cancel(op)}>{op.status==='cancelling'?'Cancelling…':op.status==='finishing'?'Saving…':'Cancel LLM operation'}</button>

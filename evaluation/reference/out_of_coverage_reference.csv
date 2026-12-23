@@ -1,0 +1,81 @@
+﻿pair_id,request_id,oc_id,expected,expected_text,reason
+P01,P01-R01,P01-O0003,preserve,,"different entity, same spelling"
+P01,P01-R01,P01-O0018,preserve,,"different entity, same spelling"
+P01,P01-R04,P01-O0005,update,EOSV,other form renamed by the request
+P01,P01-R04,P01-O0007,update,EOSV,other form renamed by the request
+P01,P01-R04,P01-O0012,update,EOSV,other form renamed by the request
+P01,P01-R04,P01-O0013,update,End of Study Visit,case or plural variant of requested form
+P01,P01-R04,P01-O0020,update,EOSV,other form renamed by the request
+P01,P01-R04,P01-O0022,update,EOSV,other form renamed by the request
+P01,P01-R04,P01-O0024,update,EOSV,other form renamed by the request
+P01,P01-R04,P01-O0025,update,End of Study Visit,case or plural variant of requested form
+P01,P01-R05,P01-O0004,preserve,,form kept by the request
+P01,P01-R05,P01-O0006,preserve,,form kept by the request
+P01,P01-R05,P01-O0008,preserve,,form kept by the request
+P01,P01-R05,P01-O0009,preserve,,form kept by the request
+P01,P01-R05,P01-O0010,preserve,,form kept by the request
+P01,P01-R05,P01-O0019,update,ECD,requested form
+P01,P01-R05,P01-O0021,update,ECD,requested form
+P01,P01-R05,P01-O0023,update,ECD,requested form
+P01,P01-R05,P01-O0026,update,ECD,requested form
+P01,P01-R05,P01-O0027,update,Efficacy Censoring Date,other form renamed by the request
+P01,P01-R06,P01-O0011,preserve,,form kept by the request
+P01,P01-R06,P01-O0028,preserve,,already the new form
+P01,P01-R13,P01-O0015,preserve,,proper name or title
+P01,P01-R17,P01-O0005,preserve,,"design change, not a rename"
+P01,P01-R17,P01-O0007,preserve,,"design change, not a rename"
+P01,P01-R17,P01-O0012,preserve,,"design change, not a rename"
+P01,P01-R17,P01-O0013,preserve,,"design change, not a rename"
+P01,P01-R17,P01-O0020,preserve,,"design change, not a rename"
+P01,P01-R17,P01-O0022,preserve,,"design change, not a rename"
+P01,P01-R17,P01-O0024,preserve,,"design change, not a rename"
+P01,P01-R17,P01-O0025,preserve,,"design change, not a rename"
+P02,P02-R12,P02-O0001,update,immune-related toxicity,other form renamed by the request
+P03,P03-R01,P03-O0008,preserve,,form kept by the request
+P03,P03-R01,P03-O0004,update,mesenchymal progenitor cells,requested form
+P03,P03-R06,P03-O0001,update,Pre-Implantation,requested form
+P03,P03-R06,P03-O0002,update,Pre-Implantation,requested form
+P03,P03-R13,P03-O0003,preserve,,form kept by the request
+P03,P03-R13,P03-O0006,preserve,,form kept by the request
+P03,P03-R24,P03-O0005,update,bridge to transplant,other form renamed by the request
+P03,P03-R27,P03-O0008,preserve,,"design change, not a rename"
+P03,P03-R27,P03-O0004,preserve,,"design change, not a rename"
+P03,P03-R28,P03-O0007,preserve,,"design change, not a rename"
+P04,P04-R01,P04-O0006,update,Cohort 7-NSCLC,requested form
+P04,P04-R01,P04-O0012,update,Cohort 7-NSCLC,requested form
+P04,P04-R05,P04-O0016,preserve,,form kept by the request
+P04,P04-R05,P04-O0002,preserve,,form kept by the request
+P04,P04-R05,P04-O0007,preserve,,form kept by the request
+P04,P04-R07,P04-O0008,update,Survival Status Contact,case or plural variant of requested form
+P04,P04-R19,P04-O0001,update,EuroQol 5-Dimension 5-Level,requested form
+P04,P04-R19,P04-O0003,update,EuroQol 5-Dimension 5-Level,requested form
+P04,P04-R21,P04-O0004,preserve,,form kept by the request
+P04,P04-R23,P04-O0005,update,Stage A,requested form
+P04,P04-R23,P04-O0009,update,Stage A,requested form
+P04,P04-R23,P04-O0013,update,Stage A,requested form
+P04,P04-R24,P04-O0010,update,Stage B,requested form
+P04,P04-R24,P04-O0014,update,Stage B,requested form
+P04,P04-R26,P04-O0001,preserve,,"design change, not a rename"
+P04,P04-R26,P04-O0003,preserve,,"design change, not a rename"
+P04,P04-R28,P04-O0005,preserve,,"design change, not a rename"
+P04,P04-R28,P04-O0009,preserve,,"design change, not a rename"
+P04,P04-R28,P04-O0011,preserve,,"design change, not a rename"
+P04,P04-R28,P04-O0013,preserve,,"design change, not a rename"
+P04,P04-R28,P04-O0015,preserve,,"design change, not a rename"
+P05,P05-R01,P05-O0001,update,BI-1569912,requested form
+P05,P05-R01,P05-O0003,update,BI-1569912,requested form
+P05,P05-R01,P05-O0005,update,BI-1569912,requested form
+P05,P05-R02,P05-O0007,update,Matching placebo,case or plural variant of requested form
+P05,P05-R04,P05-O0009,update,End of Treatment Visit,requested form
+P05,P05-R04,P05-O0010,preserve,,form kept by the request
+P05,P05-R04,P05-O0012,preserve,,form kept by the request
+P05,P05-R04,P05-O0013,preserve,,form kept by the request
+P05,P05-R05,P05-O0011,update,End of Study Visit,requested form
+P05,P05-R05,P05-O0014,preserve,,form kept by the request
+P05,P05-R05,P05-O0015,preserve,,form kept by the request
+P05,P05-R16,P05-O0001,preserve,,"design change, not a rename"
+P05,P05-R16,P05-O0003,preserve,,"design change, not a rename"
+P05,P05-R16,P05-O0005,preserve,,"design change, not a rename"
+P05,P05-R26,P05-O0006,update,BI 1569912 (5 mg) once daily,other form renamed by the request
+P05,P05-R27,P05-O0004,update,BI 1569912 (10 mg) once daily,other form renamed by the request
+P05,P05-R28,P05-O0002,update,BI 1569912 (20 mg) once daily,other form renamed by the request

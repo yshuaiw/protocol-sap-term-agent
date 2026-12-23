@@ -26,7 +26,7 @@ def replace_span(paragraph, start, end, replacement):
 
 def export_docx(source, content, path):
     package = read_package(content)
-    trees = {}
+    trees, paragraphs = {}, {}
     for block in source['blocks']:
         if block.get('evidence_kind') == 'visual_transcription':
             if block['text'] != block['original_text']:
@@ -37,8 +37,10 @@ def export_docx(source, content, path):
         if not block.get('editable', True):
             raise ValueError('This DOCX field/revision region is not editable.')
         part = block['part']
-        tree = trees.setdefault(part, xml(package[part]))
-        paragraph = list(tree.iter(P))[block['paragraph_index']]
+        if part not in trees:
+            trees[part] = xml(package[part])
+            paragraphs[part] = list(trees[part].iter(P))
+        paragraph = paragraphs[part][block['paragraph_index']]
         before = paragraph_text(paragraph)
         if before != block['original_text']:
             raise ValueError('Original DOCX anchor no longer matches.')
@@ -62,11 +64,13 @@ def export_docx(source, content, path):
         for name, raw in package.items():
             output.writestr(name, raw)
     reopened = read_package(path.read_bytes())
-    failures = []
+    reread, failures = {}, []
     for block in source['blocks']:
         if 'part' not in block:
             continue
-        paragraph = list(xml(reopened[block['part']]).iter(P))[block['paragraph_index']]
+        if block['part'] not in reread:
+            reread[block['part']] = list(xml(reopened[block['part']]).iter(P))
+        paragraph = reread[block['part']][block['paragraph_index']]
         if paragraph_text(paragraph) != block['text']:
             failures.append(block['id'])
     untouched = all(reopened[n] == raw for n, raw in read_package(content).items() if n not in trees)

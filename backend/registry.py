@@ -24,6 +24,11 @@ def matches(text, form):
     return re.finditer(bounded(form), text, re.I)
 
 
+def compound(text, match):
+    """Part of a hyphenated compound ("CV death" in "non-CV death"): another word, as in exact completion."""
+    return bool(re.search(r'\w-$', text[:match.start()][-2:]) or re.match(r'-\w', text[match.end():][:2]))
+
+
 def build_registry(project):
     concepts = {}
     for doc in project['documents']:
@@ -74,7 +79,8 @@ def registered_occurrences(project, concept_ids, linked):
             for concept in project['concepts']:
                 if concept['id'] not in concept_ids:
                     continue
-                spans = [match for form in forms[concept['id']] for match in matches(block['text'], form)]
+                spans = [match for form in forms[concept['id']] for match in matches(block['text'], form)
+                         if not compound(block['text'], match)]
                 accepted = []
                 for match in sorted(spans, key=lambda m: (-(m.end() - m.start()), m.start())):
                     # A longer registered name wins over its own nested alias.
@@ -165,7 +171,7 @@ def reindex_after_edits(project, plan, approved_ids):
     mappings = {old.casefold(): new for old, new in plan['mappings'].items()}
     if concept['name'].casefold() in mappings:
         concept['name'] = mappings[concept['name'].casefold()]
-    concept['aliases'] = list(dict.fromkeys([*concept['aliases'], *old_forms, *[i.get('mapped', i['new']) for i in approved]]))  # as requested, not each occurrence's case or plural
+    concept['aliases'] = list(dict.fromkeys([*concept['aliases'], *old_forms, *[i.get('mapped', i['new']) for i in approved if not i.get('phrase_new')]]))  # as requested, not each occurrence's case or plural
     concept['aliases'] = [a for a in concept['aliases'] if a != concept['name']]
     blocks = {b['id']: b['text'] for d in project['documents'] for b in d['blocks']}
     retained = []
@@ -173,7 +179,14 @@ def reindex_after_edits(project, plan, approved_ids):
         edits = changes[mention['block_id']]
         overlap = [i for i in edits if i['start'] < mention['end'] and i['end'] > mention['start']]
         shift = sum(len(i['new']) - len(i['text']) for i in edits if i['end'] <= mention['start'])
-        if overlap:
+        inside = [i for i in overlap if i.get('nested_in') and mention['start'] <= i['start'] and i['end'] <= mention['end']]
+        if overlap and len(inside) == len(overlap):
+            # Renamed words inside this longer name of another concept: its link stays, its text follows.
+            text = mention['text']
+            for i in sorted(inside, key=lambda i: -i['start']):
+                text = text[:i['start'] - mention['start']] + i['new'] + text[i['end'] - mention['start']:]
+            mention.update(text=text, end=mention['start'] + len(text))
+        elif overlap:
             if len(overlap) != 1 or overlap[0]['id'] != mention['id']:
                 continue
             # Approval decides the link too: an approved unresolved occurrence belongs to the renamed concept.

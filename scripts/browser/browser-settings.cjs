@@ -22,7 +22,7 @@ const path = require('node:path');
     await page.getByLabel('Text model',{exact:true}).fill('gemini-2.5-flash');
     await page.getByLabel('Visual provider',{exact:true}).selectOption('anthropic');
     await page.getByLabel('Visual model',{exact:true}).fill('claude-sonnet-4-5');
-    await page.getByLabel('Default document processing').selectOption('native');
+    await page.getByLabel('Default document processing').selectOption('text');
     await page.getByRole('button',{name:'Save task settings',exact:true}).click();
     await page.getByRole('status').filter({hasText:'Settings saved.'}).waitFor();
     await page.screenshot({path:path.join(out,'01-separate-task-providers.png'),fullPage:true});
@@ -31,7 +31,7 @@ const path = require('node:path');
     await page.getByLabel('Text model',{exact:true}).waitFor();
     assert.equal(await page.getByLabel('Text provider',{exact:true}).inputValue(),'google');
     assert.equal(await page.getByLabel('Visual provider',{exact:true}).inputValue(),'anthropic');
-    assert.equal(await page.getByLabel('Default document processing').inputValue(),'native');
+    assert.equal(await page.getByLabel('Default document processing').inputValue(),'text');
     await page.getByLabel('Credential provider').selectOption('google');
     for (const [key,button] of [['ui-fixture-private-key-1','Save key'],['ui-fixture-private-key-2','Replace key']]) {
       await page.getByLabel('New API key').fill(key);

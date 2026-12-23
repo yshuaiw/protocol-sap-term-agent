@@ -16,15 +16,19 @@ from .ai.routes import router as ai_router, failed_run, new_client
 from .ai.settings_routes import router as settings_router
 from .ai.review import review_plan
 from .exporting import export_pair
+from .pdf_marks import router as pdf_marks_router
 from .registry import CATEGORIES, build_registry, reindex_after_edits, rescan, uid
 from .revisions import changed_numbers, patch_blocks, preview
 from .store import LOCK, Store
 from .project_lifecycle import ProjectOperationMiddleware
+from .source_view import find_occurrence, highlighted_copy, inline_name
 from .project_routes import router as project_router
 from .operation_routes import router as operation_router, OperationMiddleware
 from .explanation_routes import router as explanation_router
 
 ROOT = Path(__file__).resolve().parents[1]
+# Without this a browser may reuse an old page or an old download response after an update.
+REVALIDATE = {'Cache-Control': 'no-cache'}
 store = Store(os.environ.get('TERM_AGENT_DATA', ROOT / 'data' / 'projects'))
 app = FastAPI(title='Protocol SAP Terminology Agent', version='0.2.0')
 app.include_router(ai_router)
@@ -32,6 +36,7 @@ app.include_router(settings_router)
 app.include_router(project_router)
 app.include_router(operation_router)
 app.include_router(explanation_router)
+app.include_router(pdf_marks_router)
 app.add_middleware(ProjectOperationMiddleware, store_getter=lambda: store)
 app.add_middleware(OperationMiddleware, store_getter=lambda: store)
 
@@ -66,11 +71,19 @@ class PlanRequest(Strict):
     concept_id: str
     mappings: dict[str, str]
     mode: str = 'ai'
+    request: str = Field(default='', max_length=3000)  # the naming request the mappings came from, if any
+    scope: str = 'both'  # Protocol or SAP when the request limits the rename to that document
 
 
 class ApplyRequest(Strict):
     revision: int
     approved_ids: list[str]
+    coverage_acknowledged: bool = False
+    export: bool = True  # False: apply only; POST /exports later writes every applied change together
+
+
+class ExportRequest(Strict):
+    revision: int
     coverage_acknowledged: bool = False
 
 
@@ -224,7 +237,7 @@ def make_plan(pid: str, request: PlanRequest):
     if request.mode == 'ai':
         client = new_client(pid)
         try:
-            plan = review_plan(p, request.concept_id, request.mappings, client)
+            plan = review_plan(p, request.concept_id, request.mappings, client, request.request, request.scope)
         except (ValueError, ModelError) as exc:
             # Keep why the preview failed with the project (calls included), then report it.
             failed_run(pid, {'id': uid(), 'stage': 'rename_review', 'concept_id': request.concept_id,
@@ -234,7 +247,7 @@ def make_plan(pid: str, request: PlanRequest):
         p.setdefault('ai_runs', []).append({'id': uid(), 'stage': 'rename_review', 'status': 'completed',
                                           'configuration': client.settings.provenance(), 'calls': client.records})
     elif request.mode == 'rules':
-        plan = preview(p, request.concept_id, request.mappings)
+        plan = preview(p, request.concept_id, request.mappings, request.scope)
         plan['engine'] = 'rules-v1; explicit baseline'
     else:
         raise ValueError('Unknown review mode.')
@@ -275,7 +288,7 @@ def apply(pid: str, plan_id: str, request: ApplyRequest):
     with LOCK:
         p = load(pid)
         guard(p, request.revision)
-        if not request.coverage_acknowledged:
+        if request.export and not request.coverage_acknowledged:
             raise ValueError('Acknowledge coverage and reconstruction limits before export.')
         plan = next((r for r in p['plans'] if r['id'] == plan_id), None)
         if not plan:
@@ -284,15 +297,44 @@ def apply(pid: str, plan_id: str, request: ApplyRequest):
         log = patch_blocks(p, plan, request.approved_ids)
         verify_patch_delta(before, p, plan, set(request.approved_ids))
         reindex_after_edits(p, plan, set(request.approved_ids))
-        result = export_pair(p, store.folder(pid), log, uid())
-        changed = {i['block_id'] for i in log}
-        result['before_blocks'] = {b['id']: b['text'] for d in before['documents'] for b in d['blocks'] if b['id'] in changed}
-        result['after_blocks'] = {b['id']: b['text'] for d in p['documents'] for b in d['blocks'] if b['id'] in changed}
-        result['verification']['approved_delta_match'] = True
-        report_path = store.folder(pid) / 'exports' / result['id'] / 'verification.json'
-        report_path.write_text(json.dumps(result['verification'], indent=2, ensure_ascii=False), encoding='utf-8')
-        p['exports'].append(result)
-        return store.save(p, f"Applied {len(log)} individually approved changes; verified both Word outputs")
+        change_log(p).extend({**entry, 'plan_id': plan['id'], 'request': plan.get('request', '')} for entry in log)
+        if not request.export:
+            return store.save(p, f"Applied {len(log)} individually approved changes; export pending")
+        p['exports'].append(export_applied(p, pid))
+        return store.save(p, f"Applied {len(log)} individually approved changes; exported and verified both documents")
+
+
+def change_log(p):
+    """Every applied change since import; a project from before the log is seeded from its exports' change logs."""
+    return p.setdefault('change_log', [c for e in p['exports'] for c in e['verification']['approved_changes']])
+
+
+def export_applied(p, pid):
+    """Both documents as they read now, with the change log of every applied rename (before = original text)."""
+    log = change_log(p)
+    result = export_pair(p, store.folder(pid), log, uid())
+    changed = {i['block_id'] for i in log}
+    blocks = [b for d in p['documents'] for b in d['blocks'] if b['id'] in changed]
+    result['before_blocks'] = {b['id']: b.get('original_text', b['text']) for b in blocks}
+    result['after_blocks'] = {b['id']: b['text'] for b in blocks}
+    result['verification']['approved_delta_match'] = True
+    result['plans'] = len({c.get('plan_id') for c in log})
+    report_path = store.folder(pid) / 'exports' / result['id'] / 'verification.json'
+    report_path.write_text(json.dumps(result['verification'], indent=2, ensure_ascii=False), encoding='utf-8')
+    return result
+
+
+@app.post('/api/projects/{pid}/exports')
+def export_all(pid: str, request: ExportRequest):
+    with LOCK:
+        p = load(pid)
+        guard(p, request.revision)
+        if not request.coverage_acknowledged:
+            raise ValueError('Acknowledge coverage and reconstruction limits before export.')
+        if not change_log(p):
+            raise ValueError('Apply at least one approved change before exporting.')
+        p['exports'].append(export_applied(p, pid))
+        return store.save(p, f"Exported all {len(p['change_log'])} applied changes; verified both documents")
 
 
 @app.get('/api/projects/{pid}/exports/{export_id}/{filename}')
@@ -305,13 +347,21 @@ def download_export(pid: str, export_id: str, filename: str):
 
 
 @app.get('/api/projects/{pid}/documents/{doc_id}/source')
-def source(pid: str, doc_id: str):
+def source(pid: str, doc_id: str, occurrence: str = ''):
     p = load(pid)
     doc = next((d for d in p['documents'] if d['id'] == doc_id), None)
     if not doc:
         raise ValueError('Unknown document.')
-    media = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' if doc.get('format') == 'docx' else 'application/pdf'
-    return FileResponse(store.folder(pid) / 'inputs' / doc['source'], media_type=media, filename=doc['name'])
+    word = doc.get('format') == 'docx'
+    media = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' if word else 'application/pdf'
+    path = store.folder(pid) / 'inputs' / doc['source']
+    found = None if word or not occurrence else find_occurrence(p, doc_id, occurrence)
+    copy = found and highlighted_copy(path, doc, found)
+    if copy:
+        return Response(copy, media_type=media, headers={'Content-Disposition': inline_name(doc['name']), **REVALIDATE})
+    # Inline lets the browser's own PDF reader show the page; browsers can only download Word files.
+    return FileResponse(path, media_type=media, filename=doc['name'],
+                        content_disposition_type='attachment' if word else 'inline', headers=REVALIDATE)
 
 
 @app.get('/api/projects/{pid}/bundle')
@@ -345,6 +395,13 @@ def registry_download(pid: str):
                     media_type='application/json', headers={'Content-Disposition': 'attachment; filename="registry.json"'})
 
 
+class FrontendFiles(StaticFiles):
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers.update(REVALIDATE)
+        return response
+
+
 dist = ROOT / 'frontend' / 'dist'
 if dist.exists():
-    app.mount('/', StaticFiles(directory=dist, html=True), name='frontend')
+    app.mount('/', FrontendFiles(directory=dist, html=True), name='frontend')

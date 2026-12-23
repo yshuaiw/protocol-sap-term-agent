@@ -1,4 +1,4 @@
-"""Exact-form completion after linking (proposal 05 "retrieve exact and contextual matches"; decision D29).
+"""Exact-form completion after linking (project proposal "retrieve exact and contextual matches").
 
 Discovery tends to report a term once per chunk, and rename previews read only stored mentions, so every
 spelling the model linked is searched again in all selected blocks. No model call is made.

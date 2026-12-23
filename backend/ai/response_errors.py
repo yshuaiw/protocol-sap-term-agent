@@ -19,6 +19,10 @@ class ModelError(ValueError):
         self.fatal = fatal
 
 
+class UnusableAnswer(ModelError):
+    """The model answered in a wrong format or incompletely; asking the same question again may succeed."""
+
+
 # Account, credential, model-access or configuration problems recur for every batch.
 FATAL_STATUS = {401, 402, 403, 404}
 FATAL_CODES = {'invalid_api_key', 'insufficient_quota', 'model_not_found', 'model_decommissioned'}

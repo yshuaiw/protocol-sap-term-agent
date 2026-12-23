@@ -115,7 +115,8 @@ def interpret(pid: str, request: InterpretRequest):
         with LOCK:
             main.guard(main.load(pid), request.revision)
             p['last_interpretation'] = {'id': uid(), 'request': request.text, 'status': 'failed', 'reason': str(error),
-                                        'concept_id': '', 'mappings': [], 'dropped_mappings': [], 'semantic_risk': False}
+                                        'concept_id': '', 'mappings': [], 'dropped_mappings': [], 'registered_forms': [], 'semantic_risk': False,
+                                        'document_scope': 'both'}
             p.setdefault('ai_runs', []).append({'id': uid(), 'stage': 'interpretation', 'status': 'failed',
                                               'request': request.text, 'error': str(error),
                                               'configuration': client.settings.provenance(), 'calls': client.records})
@@ -127,7 +128,9 @@ def interpret(pid: str, request: InterpretRequest):
         p.setdefault('ai_runs', []).append({'id': uid(), 'stage': 'interpretation', 'status': result['status'],
                                           'request': request.text,
                                           'configuration': client.settings.provenance(), 'calls': client.records})
-        return main.store.save(p, 'Interpreted natural-language naming request; proposed mappings require review')
+        added = ', '.join(f"{r['form']} ({r['occurrences']})" for r in result.get('registered_forms', []))
+        note = f'; registered old forms named in the request: {added}' if added else ''
+        return main.store.save(p, 'Interpreted natural-language naming request; proposed mappings require review' + note)
 
 
 @router.post('/projects/{pid}/ai/audit')

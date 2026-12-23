@@ -8,7 +8,6 @@ export function ImportForm({run, busy}) {
   const [files, setFiles] = useState([]), [info, setInfo] = useState([]);
   const [name, setName] = useState(''), [selections, setSelections] = useState([]);
   const [note, setNote] = useState(''), [checked, setChecked] = useState(false);
-  const [engine, setEngine] = useState('ai');
   const [nameError, setNameError] = useState('');
   async function choose(event) {
     const selected = Array.from(event.target.files);
@@ -42,11 +41,11 @@ export function ImportForm({run, busy}) {
     }
     if(!checked || !rangesValid(selections,info))return;
     const form = new FormData();
-    form.append('name', name); form.append('version_note', note); form.append('engine', engine);
+    form.append('name', name); form.append('version_note', note); form.append('engine', 'ai');
     form.append('selections', JSON.stringify(selections));
     files.forEach(f => form.append('files', f));
-    await run(() => api('/projects', 'POST', form), engine === 'ai' ?
-      'Originals saved. Generate the AI register explicitly from the next screen.' : 'Explicit rule baseline generated.');
+    await run(() => api('/projects', 'POST', form),
+      'Originals saved. Generate the AI register explicitly from the next screen.');
   }
   return <div className="content import-content">
     <h1>Import documents</h1><p className="lead">Use independent Protocol and SAP files in PDF or DOCX format, including a mixed pair. A combined PDF can be split by page range.</p>
@@ -80,7 +79,6 @@ export function ImportForm({run, busy}) {
         </div>)}
         {!rangesValid(selections,info) && <p className="callout" role="status">Choose valid, nonoverlapping Protocol and SAP ranges before importing. A combined file initially uses the whole file for both roles; set each range manually.</p>}
         <label>Version and boundary review note (optional)<textarea value={note} onChange={e => setNote(e.target.value)}/></label>
-        <label>Register workflow<select aria-label="Register workflow" value={engine} onChange={e => setEngine(e.target.value)}><option value="ai">AI generation after import</option><option value="rules">Explicit rule baseline — no AI</option></select></label>
         <label className="checkbox"><input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)}/>I checked independent documents, selected ranges and version compatibility.</label>
         <button className="primary" disabled={busy || !checked || !rangesValid(selections,info)}>Import and save originals</button>
       </>}

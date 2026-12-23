@@ -63,10 +63,12 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
     assert.equal(await px(page.getByRole('heading', {name: 'Review document boundaries'})), 24);
     await page.setViewportSize({width: 390, height: 844}); await fits(); await shot('03-large-mobile-import');
     await page.setViewportSize({width: 1440, height: 1000});
-    await page.getByLabel('Register workflow').selectOption('rules');
     await page.getByRole('button', {name: 'Import and save originals'}).click();
     await page.getByRole('heading', {name: 'Terminology register', exact: true}).waitFor();
     await page.locator('.busy').waitFor({state: 'hidden'});
+    await page.getByLabel('Visual processing mode', {exact: true}).selectOption('text');
+    await page.getByRole('button', {name: 'Generate AI register and links'}).click();
+    await page.getByRole('status').filter({hasText: 'AI run saved'}).waitFor({timeout: 20000});
     const project = (await api('/projects')).find(p => p.name === name);
     assert.ok(project);
     await page.getByRole('button').filter({has: page.locator('strong', {hasText: /^Arm A$/})}).click();
@@ -80,7 +82,6 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
     await page.getByRole('button', {name: 'Save register', exact: true}).click();
     await page.getByRole('status').filter({hasText: 'Register saved'}).waitFor();
     await page.getByRole('button', {name: 'Replacement review', exact: true}).click();
-    await page.getByLabel('Review engine', {exact: true}).selectOption('rules');
     await page.getByLabel('Concept', {exact: true}).selectOption({label: 'Arm A · confirmed'});
     await page.getByLabel('Replace “Arm A” with').fill('Investigational Arm A');
     await page.getByRole('button', {name: 'Generate preview'}).click();

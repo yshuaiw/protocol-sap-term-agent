@@ -93,7 +93,7 @@ def test_renamed_oversized_source_is_checked(repo, name):
 
 def test_known_generated_files_and_deletions_are_allowed(repo):
     path, run = repo
-    for name in ('pnpm-lock.yaml', 'build/generated.js', 'vendor.min.js'):
+    for name in ('pnpm-lock.yaml', 'build/generated.js', 'vendor.min.js', 'evaluation/reference/mentions.csv'):
         target = path / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(b'#' * 25_000)

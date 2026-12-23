@@ -49,8 +49,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
     await page.reload();await page.locator(`[data-project-id="${p.id}"] .project-item`).click();
     await page.getByRole('heading',{name:'Explanation and supporting sources'}).waitFor();
     assert.equal((await api('/workflow-fixture')).calls.length,count,'Opening a project must not call a model');
-    await page.getByRole('button',{name:'Update explanations for all concepts'}).click();
-    await page.getByRole('status').filter({hasText:'Explanation update saved'}).waitFor();
+    await page.getByRole('button',{name:'Update sourced explanation',exact:true}).click();await explained();
     await page.setViewportSize({width:390,height:844});await page.locator('.explanations').scrollIntoViewIfNeeded();
     await shot('03-mobile-explanations');await page.locator('.explanations').screenshot({path:path.join(out,'11-explanation-panel-mobile.png')});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await page.setViewportSize({width:1440,height:1000});

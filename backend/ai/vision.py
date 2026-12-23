@@ -19,21 +19,32 @@ def textless(page):
     return page['words'] < TEXTLESS_WORDS
 
 
-def report_images(doc, pages, run):
-    """Image text on pages with a text layer is reported as unsupported content, not transcribed."""
-    listed = [str(p['page']) for p in pages if p['images'] and not textless(p)]
+def image_pages(doc, pages, run):
+    """Pages with a text layer and images: their image text is read for rename reports only (doc['image_text']).
+
+    It never becomes a block, so discovery, linking, previews and exports see only the native text; a rename
+    preview lists image text that holds an old form for the reviewer to fix in the source (image_reports).
+    """
+    listed = [p for p in pages if p['images'] and not textless(p)]
     if listed:
-        run['coverage_gaps'].append(f"{doc['role']}: image objects on pages {', '.join(listed)} were not transcribed; "
-                                    'any image text there is unsupported content and needs source review.')
+        run['coverage_gaps'].append(f"{doc['role']}: image objects on pages {', '.join(str(p['page']) for p in listed)} "
+                                    'are read for rename reports only; image text is not edited and needs source review.')
+    return listed
+
+
+MEDIA = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp'}
 
 
 def media_url(raw, mime):
     return 'data:' + mime + ';base64,' + base64.b64encode(raw).decode()
 
 
+RENDER_LOCK = threading.Lock()  # PDFium is not thread-safe across documents either: one render at a time per process.
+
+
 def page_renderer(source):
-    """Render on demand; pdfplumber objects are not thread-safe, so rendering is serialized."""
-    lock, state = threading.Lock(), {}
+    """Render on demand, serialized process-wide: concurrent PDFium renders of two documents return garbled pages."""
+    lock, state = RENDER_LOCK, {}
     def render(number):
         with lock:
             if 'pdf' not in state:
@@ -57,6 +68,7 @@ def enrich_visual_text(project, folder, client, run):
     for doc in project['documents']:
         # Regeneration always starts from native source text rather than stacking OCR duplicates.
         doc['blocks'] = [b for b in doc['blocks'] if b.get('evidence_kind') != 'visual_transcription']
+        doc['image_text'] = []
         if doc.get('format', 'pdf') == 'pdf':
             if client.settings.pdf_mode == 'text':
                 if any(p['images'] or not p['words'] for p in doc['pages']):
@@ -69,20 +81,28 @@ def enrich_visual_text(project, folder, client, run):
                 if source.stat().st_size > 15 * 1024 * 1024:
                     raise ModelError('Original PDF exceeds the native-route 15 MiB limit. Select page-image mode explicitly.', fatal=True)
                 raw = source.read_bytes()
-                report_images(doc, doc['pages'], run)
+                for page in image_pages(doc, doc['pages'], run):
+                    units.append((doc, str(page['page']), page['page'], lambda raw=raw: raw, 'application/pdf', None))
                 for page in filter(textless, doc['pages']):
                     units.append((doc, str(page['page']), page['page'], lambda raw=raw: raw, 'application/pdf', True))
                 continue
             render, close = page_renderer(source)
             closers.append(close)
-            report_images(doc, doc['pages'], run)
+            for page in image_pages(doc, doc['pages'], run):
+                units.append((doc, str(page['page']), page['page'], lambda n=page['page'], r=render: r(n), 'image/png', None))
             for page in filter(textless, doc['pages']):
                 units.append((doc, str(page['page']), page['page'], lambda n=page['page'], r=render: r(n), 'image/png', True))
         else:
             package = read_package((folder / 'inputs' / doc['source']).read_bytes())
-            # DOCX always has a text layer: embedded images are reported as unsupported content, not transcribed.
+            # DOCX always has a text layer: embedded images are read for rename reports only, never edited.
             for name in package:
-                if name.startswith('word/media/'):
+                if not name.startswith('word/media/'):
+                    continue
+                mime = MEDIA.get(name[name.rfind('.'):].lower())
+                if mime and client.settings.pdf_mode != 'text':
+                    run['coverage_gaps'].append(f"{doc['role']}: embedded {name} is read for rename reports only; not edited.")
+                    units.append((doc, name, None, lambda raw=package[name]: raw, mime, None))
+                else:
                     run['coverage_gaps'].append(f"{doc['role']}: embedded {name} was retained but not visually interpreted.")
             for warning in doc['warnings']:
                 if 'Embedded charts/objects' in warning or 'Equations or alternate-content' in warning:
@@ -90,7 +110,8 @@ def enrich_visual_text(project, folder, client, run):
 
     def work(unit):
         doc, label, page, raw, mime, _ = unit
-        native = '\n'.join(b['text'] for b in doc['blocks'] if b['page'] == page) if doc.get('format', 'pdf') == 'pdf' else ''
+        native = ('\n'.join(b['text'] for b in doc['blocks'] if b['page'] == page)
+                  if doc.get('format', 'pdf') == 'pdf' and page is not None else '')
         return transcribe(doc, label, page, raw(), mime, native, client)
 
     def progress(index, outcome):
@@ -109,7 +130,10 @@ def enrich_visual_text(project, folder, client, run):
                                                       'source_unit': label, 'error': error[:600]})
             run['coverage_gaps'].append(f"{doc['role']} {label}: visual transcription failed after retries; page image text not interpreted.")
             continue
-        add_segments(doc, label, page, response, run, editable)
+        if editable is None:
+            add_image_text(doc, label, page, response)
+        else:
+            add_segments(doc, label, page, response, run, editable)
 
 
 def transcribe(doc, label, page, raw, mime, native, client):
@@ -136,3 +160,11 @@ def add_segments(doc, label, page, response, run, editable):
                               'text': segment['text'], 'original_text': segment['text'], 'bbox': None,
                               'evidence_kind': 'visual_transcription', 'editable': editable,
                               'visual_source': label, 'notice': 'Model transcription; verify against original source.'})
+
+
+def add_image_text(doc, label, page, response):
+    """Report-only image text of a page that has a text layer (or of a DOCX image); native text is not repeated."""
+    for segment in response['segments']:
+        if segment['text'].strip() and segment['text'] not in response['_native']:
+            doc['image_text'].append({'source': label, 'page': page, 'text': segment['text'],
+                                      'notice': 'Model transcription of image text; report only, verify against the source.'})

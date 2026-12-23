@@ -1,9 +1,10 @@
 import React from 'react';
 import {api} from './api';
-import {projectPath, downloadPath} from './paths';
+import {projectPath, downloadPath, sourcePath} from './paths';
+import {coverageNotice, pageIssues} from './coverageNotes';
 
 export function Coverage({project:p}) {
-  return <><h1>Documents and extraction coverage</h1><p className="lead">{p.version_note}</p><div className="callout">Counts measure parsed word coverage, not OCR, semantic completeness or table fidelity. Visual transcriptions require source review. Originals remain separate and unchanged.</div>{p.documents.map(d=><section key={d.id} className="document-section"><div className="section-header"><div><h2>{d.role} · {d.name}</h2><p className="muted">{d.format==='docx'?'Whole DOCX':'PDF pages '+d.start+'–'+d.end} · {d.blocks.length} anchored text blocks</p></div><a className="button" target="_blank" rel="noreferrer" href={downloadPath(p,`/documents/${d.id}/source`)}>Open original document</a></div><p>{d.coverage_notice}</p><table><thead><tr><th>Source unit</th><th>Words represented / extracted</th><th>Detected tables</th><th>Images</th><th>Issues requiring review</th></tr></thead><tbody>{d.pages.map(page=><tr key={page.page}><td>{page.page}</td><td>{page.represented_words} / {page.words}</td><td>{page.tables}</td><td>{page.images}</td><td>{page.issues.join(' ')}</td></tr>)}</tbody></table></section>)}</>;
+  return <><h1>Documents and extraction coverage</h1><p className="lead">{p.version_note}</p><div className="callout">Counts measure parsed word coverage, not OCR, semantic completeness or table fidelity. Visual transcriptions require source review. Originals remain separate and unchanged.</div>{p.documents.map(d=><section key={d.id} className="document-section"><div className="section-header"><div><h2>{d.role} · {d.name}</h2><p className="muted">{d.format==='docx'?'Whole DOCX':'PDF pages '+d.start+'–'+d.end} · {d.blocks.length} anchored text blocks</p></div><a className="button" target="_blank" rel="noreferrer" href={sourcePath(p,d.id)}>Open original document</a></div><p>{coverageNotice(d)}</p><table><thead><tr><th>Source unit</th><th>Words represented / extracted</th><th>Detected tables</th><th>Images</th><th>Issues requiring review</th></tr></thead><tbody>{d.pages.map(page=><tr key={page.page}><td>{page.page}</td><td>{page.represented_words} / {page.words}</td><td>{page.tables}</td><td>{page.images}</td><td>{pageIssues(d,page).join(' ')}</td></tr>)}</tbody></table></section>)}</>;
 }
 
 export function History({project:p,run,busy}) {

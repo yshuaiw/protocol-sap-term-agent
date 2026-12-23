@@ -57,5 +57,5 @@ def test_a_lowercase_registered_form_takes_the_requested_spelling_where_it_shows
                              'start': s, 'end': s + len(t), 'text': t, 'context': text, 'page': 1, 'role': 'protocol',
                              'region': 'body'} for i, (s, t) in enumerate(spans)]}
     plan = preview(project, 'v1', {'visit 1': 'Enrollment Visit', 'visit 1 (enrollment)': 'Enrollment Visit (enrollment)'})
-    # a lowercase multiword occurrence still follows its own case
-    assert [i['new'] for i in plan['items']] == ['Enrollment Visit', 'Enrollment Visit', 'enrollment visit (enrollment)']
+    # the request's capitals hold at a lowercase multiword occurrence too
+    assert [i['new'] for i in plan['items']] == ['Enrollment Visit', 'Enrollment Visit', 'Enrollment Visit (enrollment)']

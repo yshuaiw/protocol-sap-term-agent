@@ -1,0 +1,43 @@
+{
+ "credentials": {},
+ "selection": {
+  "provider": "openai",
+  "model": "gpt-6-luna",
+  "vision_provider": "openai",
+  "vision_model": "gpt-6.1-terra",
+  "pdf_mode": "vision"
+ },
+ "rate_limits": {
+  "google": {
+   "gemini-3.5-flash-lite": 14
+  },
+  "openai": {
+   "gpt-6.1-terra": 4000,
+   "gpt-6-luna": 4500
+  }
+ },
+ "token_limits": {
+  "openai": {
+   "gpt-6.1-terra": 900000,
+   "gpt-6-luna": 1800000
+  }
+ },
+ "throughput": {
+  "concurrency": 16,
+  "retries": 2,
+  "chunk_chars": 20000,
+  "chunk_units": 16,
+  "link_batch_size": 32,
+  "link_input_chars": 150000,
+  "reasoning": {
+   "vision": "low",
+   "discovery": "low",
+   "linking": "medium",
+   "explanation": "medium"
+  }
+ },
+ "run_limits": {
+  "max_calls": 1500,
+  "max_output_tokens": 16384
+ }
+}

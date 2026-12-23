@@ -50,6 +50,16 @@ class Links(Strict):
     assignments: list[Link] = Field(max_length=40)
 
 
+class MergeDecision(Strict):
+    pair_id: str = Field(description='Copy the exact supplied pair reference, such as P1.')
+    same: bool
+    reason: str = Field(min_length=1, max_length=600)
+
+
+class MergeDecisions(Strict):
+    decisions: list[MergeDecision] = Field(max_length=40)
+
+
 class Decision(Strict):
     mention_id: str
     decision: Literal['update', 'preserve', 'unresolved']
@@ -67,6 +77,10 @@ class Interpretation(Strict):
     mappings: list['Mapping'] = Field(max_length=50)
     reason: str = Field(min_length=1, max_length=1500)
     semantic_risk: bool
+    document_scope: Literal['both', 'Protocol', 'SAP'] = Field(
+        default='both', description='Protocol or SAP only when the request limits the rename to that one document.')
+    new_concept_category: Category = Field(
+        default='label', description='Category for a new concept when no existing concept matches the named term.')
 
 
 class Mapping(Strict):

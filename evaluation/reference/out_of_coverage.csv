@@ -1,0 +1,71 @@
+﻿pair_id,oc_id,role,page,kind,text_as_read,context_as_read,concept_id,link_status,source_url
+P01,P01-O0001,Protocol,104,image,Dapagliflozin 10 mg,Dapagliflozin 10 mg once daily,P01-C001,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0002,Protocol,104,image,Placebo,Placebo once daily,P01-C002,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0003,Protocol,104,image,Visit    1,"Visit    1    2    3    4    5    6    7,8,9 etc    SED    SCV",P01-C004,unrelated,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0004,Protocol,104,image,SED,"Visit    1    2    3    4    5    6    7,8,9 etc    SED    SCV",P01-C008,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0005,Protocol,104,image,SCV,"Visit    1    2    3    4    5    6    7,8,9 etc    SED    SCV",P01-C007,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0006,Protocol,104,image,SED,Site visits every 4^{th} month until SED,P01-C008,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0007,Protocol,104,image,SCV,SCV within 6 weeks post SED,P01-C007,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0008,Protocol,104,image,SED,SCV within 6 weeks post SED,P01-C008,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0009,Protocol,104,image,SED,"SED = Study end date (ie, date when the predetermined number of adjudicated primary events is predicted to have occurred)",P01-C008,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0010,Protocol,104,image,Study end date,"SED = Study end date (ie, date when the predetermined number of adjudicated primary events is predicted to have occurred)",P01-C008,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0011,Protocol,104,image,primary events,"SED = Study end date (ie, date when the predetermined number of adjudicated primary events is predicted to have occurred)",P01-C009,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0012,Protocol,104,image,SCV,SCV = Study closure visit,P01-C007,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0013,Protocol,104,image,Study closure visit,SCV = Study closure visit,P01-C007,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0014,Protocol,115,locator,10 mg,"3.9.2 Investigational product (IP) restart or dose increase from dapagliflozin 5 mg to
+10 mg or matching placebo",P01-C001,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0015,Protocol,172,image,EQ-5D-5L,EQ-5D-5L,P01-C012,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0016,SAP,43,image,Dapagliflozin 10 mg,Dapagliflozin 10 mg once daily,P01-C001,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0017,SAP,43,image,Placebo,Placebo once daily,P01-C002,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0018,SAP,43,image,Visit    1,"Visit    1    2    3    4    5    6    7,8,9 etc    PACD    SCV",P01-C004,unrelated,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0019,SAP,43,image,PACD,"Visit    1    2    3    4    5    6    7,8,9 etc    PACD    SCV",P01-C008,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0020,SAP,43,image,SCV,"Visit    1    2    3    4    5    6    7,8,9 etc    PACD    SCV",P01-C007,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0021,SAP,43,image,PACD,Site visit every 4th month until PACD,P01-C008,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0022,SAP,43,image,SCV,SCV within 6 Weeks post PACD,P01-C007,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0023,SAP,43,image,PACD,SCV within 6 Weeks post PACD,P01-C008,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0024,SAP,43,image,SCV,SCV = Study closure visit,P01-C007,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0025,SAP,43,image,Study closure visit,SCV = Study closure visit,P01-C007,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0026,SAP,43,image,PACD,PACD – Primary analysis censoring date,P01-C008,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0027,SAP,43,image,Primary analysis censoring date,PACD – Primary analysis censoring date,P01-C008,linked,https://doi.org/10.1056/NEJMoa2024816
+P01,P01-O0028,SAP,53,cross_block,"primary
+endpoint","Table 1 Characteristics and categories for sub group analysis of the primary
+endpoint",P01-C009,linked,https://doi.org/10.1056/NEJMoa2024816
+P02,P02-O0001,Protocol,13,cross_block,immune-related adverse event,- Requirement of >10 mg/day prednisone equivalent for >12 weeks for immune-related adverse event management,P02-C014,linked,https://clinicaltrials.gov/study/NCT07686744
+P03,P03-O0001,Protocol,14,cross_block,Pre-Implant,68 Date Effective: DATA COLLECTION SCHEDULE Assessment Pre-Implant Randomiz-ation LVAD Implant/ Inter-vention (INT) 12 ho,P03-C006,linked,https://clinicaltrials.gov/study/NCT02362646
+P03,P03-O0002,Protocol,15,cross_block,Pre-Implant,ctive: DATA COLLECTION SCHEDULE (continued) Assessment Pre-Implant Randomiz-ation VAD Implant/ Inter-vention (INT) 12 hou,P03-C006,linked,https://clinicaltrials.gov/study/NCT02362646
+P03,P03-O0003,Protocol,31,cross_block,6-min walk,ehensive Echo Following final comprehensive echo (post 6-min walk) return LVAD to full support The LVAD wean will contin,P03-C013,linked,https://clinicaltrials.gov/study/NCT02362646
+P03,P03-O0004,SAP,74,cross_block,mesenchymal precursor cells,"trial of a single low dose (25 million [M]) allogeneic mesenchymal precursor cells (MPCs; Mesoblast, Inc.) injected into the native myoca",P03-C001,linked,https://clinicaltrials.gov/study/NCT02362646
+P03,P03-O0005,SAP,74,cross_block,bridge to cardiac transplantation,"fits in patients with advanced heart failure both as a bridge to cardiac transplantation (BTT) and as a long-term therapy, so-called Destinatio",P03-C024,linked,https://clinicaltrials.gov/study/NCT02362646
+P03,P03-O0006,SAP,80,cross_block,6-min walk,ehensive Echo Following final comprehensive echo (post 6-min walk) return LVAD to full support Patients will receive a v,P03-C013,linked,https://clinicaltrials.gov/study/NCT02362646
+P03,P03-O0007,SAP,92,cross_block,6 Months,of Non-Surgical GI Bleeding Events and/or Epistaxis by 6 Months Post Randomization Evidence from the LVAD I study invo,,unrelated,https://clinicaltrials.gov/study/NCT02362646
+P03,P03-O0008,Protocol,20,locator,MPC,s Protocol Number Location Indication Route of MPC Control Total Administration Treated Treated Enrolled,P03-C001,linked,https://clinicaltrials.gov/study/NCT02362646
+P04,P04-O0001,Protocol,3,cross_block,European Quality of Life 5-Dimension 5-Level,"th-related quality of life (HRQoL), as assessed by the European Quality of Life 5-Dimension 5-Level (EQ-5D-5L) Study Design This multi-cohort, open label,",P04-C019,linked,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0002,Protocol,12,parser_glue,EOT,t doseB Until disease progressionC Every 12 weeks from EOT^{D} - up to 3 months prior to Screening Days –28 to 1,P04-C005,linked,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0003,Protocol,23,cross_block,European Quality of Life 5-Dimension 5-Level,"th-related quality of life (HRQoL), as assessed by the European Quality of Life 5-Dimension 5-Level (EQ-5D-5L) Study SGNTUC-019 Clinical Protocol Amendmen",P04-C019,linked,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0004,Protocol,23,cross_block,AEs of special interest,due to AEs • Other relevant safety variables including AEs of special interest (AESIs) • To evaluate the PK of tucatinib • Plasma con,P04-C021,linked,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0005,Protocol,24,cross_block,Stage 1,ts per cohort Overexpression/amplification   Mutations Stage 1,P04-C023,linked,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0006,Protocol,27,image,Cohort 7,"ast cancer, CRC, GEC: not eligible HER2-mutated Yes No Cohort 7 Non-squamous NSCLC ≥2 confirmed responses in cohort? C",P04-C001,linked,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0007,Protocol,27,parser_glue,EOT,visits Screening 28 days Study treatment 21-day cycles EOT visit 30-37 days after last dose^{a} Progression follo,P04-C005,linked,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0008,Protocol,27,parser_glue,Survival follow-up,t 30-37 days after last dose^{a} Progression follow-up Survival follow-up q12 weeks from EOT Disease assessments: q6 weeks until,P04-C007,linked,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0009,Protocol,27,image,Stage 1,Study design Determine HER2 alterations Assign cohort Stage 1 treatment Stage 2 treatment Enroll 12 response-evaluab,P04-C023,linked,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0010,Protocol,27,image,Stage 2,rmine HER2 alterations Assign cohort Stage 1 treatment Stage 2 treatment Enroll 12 response-evaluable subjects in Coh,P04-C024,linked,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0011,Protocol,27,image,12 response-evaluable subjects,sign cohort Stage 1 treatment Stage 2 treatment Enroll 12 response-evaluable subjects in Cohorts 1–5 and 7 Enroll a total of 30 response-eva,,unrelated,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0012,SAP,9,image,Cohort 7,"ast cancer, CRC, GEC: not eligible HER2-mutated Yes No Cohort 7 Non-squamous NSCLC ≥2 confirmed responses in cohort? C",P04-C001,linked,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0013,SAP,9,image,Stage 1,Study Design Determine HER2 alterations Assign cohort Stage 1 treatment Stage 2 treatment Enroll 12 response-evaluab,P04-C023,linked,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0014,SAP,9,image,Stage 2,rmine HER2 alterations Assign cohort Stage 1 treatment Stage 2 treatment Enroll 12 response-evaluable subjects in Coh,P04-C024,linked,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0015,SAP,9,image,12 response-evaluable subjects,sign cohort Stage 1 treatment Stage 2 treatment Enroll 12 response-evaluable subjects in Cohorts 1–5 and 7 Enroll a total of 30 response-eva,,unrelated,https://clinicaltrials.gov/study/NCT04579380
+P04,P04-O0016,Protocol,12,locator,EOT,OF EVENTS Pre-screening Screening/ Baseline Treatment EOT Follow-up LTEP Cycles 1 and 2 Cycles >1 Every 4 weeks,P04-C005,linked,https://clinicaltrials.gov/study/NCT04579380
+P05,P05-O0001,Protocol,849,image,BI 1569912,BI 1569912 once daily (20 mg),P05-C001,linked,https://clinicaltrials.gov/study/NCT06558344
+P05,P05-O0002,Protocol,849,image,BI 1569912 once daily (20 mg),BI 1569912 once daily (20 mg),P05-C028,linked,https://clinicaltrials.gov/study/NCT06558344
+P05,P05-O0003,Protocol,849,image,BI 1569912,BI 1569912 once daily (10 mg),P05-C001,linked,https://clinicaltrials.gov/study/NCT06558344
+P05,P05-O0004,Protocol,849,image,BI 1569912 once daily (10 mg),BI 1569912 once daily (10 mg),P05-C027,linked,https://clinicaltrials.gov/study/NCT06558344
+P05,P05-O0005,Protocol,849,image,BI 1569912,BI 1569912 once daily (5 mg),P05-C001,linked,https://clinicaltrials.gov/study/NCT06558344
+P05,P05-O0006,Protocol,849,image,BI 1569912 once daily (5 mg),BI 1569912 once daily (5 mg),P05-C026,linked,https://clinicaltrials.gov/study/NCT06558344
+P05,P05-O0007,Protocol,849,image,Placebo,Placebo once daily,P05-C002,linked,https://clinicaltrials.gov/study/NCT06558344
+P05,P05-O0009,Protocol,849,image,EoT Visit,Day 43   EoT Visit,P05-C004,linked,https://clinicaltrials.gov/study/NCT06558344
+P05,P05-O0010,Protocol,849,image,EoT,EoT +8 days   EoS Visit,P05-C004,linked,https://clinicaltrials.gov/study/NCT06558344
+P05,P05-O0011,Protocol,849,image,EoS Visit,EoT +8 days   EoS Visit,P05-C005,linked,https://clinicaltrials.gov/study/NCT06558344
+P05,P05-O0012,Protocol,849,image,EoT,EoT = End of Treatment,P05-C004,linked,https://clinicaltrials.gov/study/NCT06558344
+P05,P05-O0013,Protocol,849,image,End of Treatment,EoT = End of Treatment,P05-C004,linked,https://clinicaltrials.gov/study/NCT06558344
+P05,P05-O0014,Protocol,849,image,EoS,EoS = End of Study,P05-C005,linked,https://clinicaltrials.gov/study/NCT06558344
+P05,P05-O0015,Protocol,849,image,End of Study,EoS = End of Study,P05-C005,linked,https://clinicaltrials.gov/study/NCT06558344

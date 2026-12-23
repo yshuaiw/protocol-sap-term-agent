@@ -8,7 +8,10 @@ from backend.revisions import case_style, pluralize, preview, replacement_case
     # A lowercase occurrence gets a lowercase replacement; codes and abbreviations keep their case.
     ('premature treatment discontinuation visit', 'Premature Treatment Discontinuation Visit',
      'Early treatment discontinuation visit (ETDV)', 'early treatment discontinuation visit (ETDV)'),
-    ('stage 2 expansion', 'Stage 2 Expansion', 'Part B Expansion', 'part B expansion'),
+    # A replacement written with capitals inside the name keeps them, also at a lowercase or sentence-case occurrence.
+    ('stage 2 expansion', 'Stage 2 Expansion', 'Part B Expansion', 'Part B Expansion'),
+    ('study closure visit', 'Study closure visit', 'End of Study Visit', 'End of Study Visit'),
+    ('Data monitoring committee', 'Data Monitoring Committee', 'Data Safety Monitoring Board', 'Data Safety Monitoring Board'),
     # Spelled like the mapped form: the replacement as requested.
     ('Premature Treatment Discontinuation Visit', 'Premature Treatment Discontinuation Visit',
      'Early treatment discontinuation visit', 'Early treatment discontinuation visit'),
@@ -27,7 +30,7 @@ def test_replacement_follows_the_occurrence_case(occurrence, form, new, expected
 
 def test_case_style_ignores_codes_and_single_letters():
     assert case_style('Part A (D-28)') is None and case_style('Part A (D-28 to D-1)') == 'sentence'
-    assert case_style('irTox events') is None and case_style('the SCV visit') == 'lower'
+    assert case_style('irTox events') == 'lower' and case_style('reaching ESRD') == 'lower' and case_style('Visit 2') is None
     assert case_style('Data monitoring committee') == 'sentence' and case_style('End of Study Visit') == 'title'
 
 

@@ -1,16 +1,18 @@
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
+import './theme.css';
 
 import {api} from './api';
 import {ImportForm} from './ImportForm';
 import {Registry} from './Registry';
 import {Review} from './Review';
+import {RevisedPages} from './RevisedPages';
 import {Coverage, History} from './ProjectDetails';
 import {ApiSettings} from './ApiSettings';
 import {projectPath} from './paths';
 import {ProjectDeleteDialog} from './ProjectDeleteDialog';
-import {OperationPanel} from './OperationPanel';
+import {RunStatus} from './RunStatus';
 import {TextSizeControl} from './TextSizeControl';
 
 function App() {
@@ -78,12 +80,11 @@ function App() {
       </header>
       {error&&<div role="alert" className="alert error">{error}<button onClick={()=>setError('')} aria-label="Dismiss error">×</button></div>}
       {notice&&<div role="status" className="alert success">{notice}</div>}
-      <OperationPanel onSettled={operationSettled} onActivity={setActiveOperations}/>
-      {busy&&<div role="status" className="busy">Processing locally. Large documents and Word exports may take a few minutes…</div>}
+      <RunStatus running={busy||activeOperations.length>0} busy={busy&&!activeOperations.length} locked={projectBusy&&!importing&&!settingsOpen} onSettled={operationSettled} onActivity={setActiveOperations}/>
       {settingsOpen?<div className="content"><ApiSettings onClose={()=>setSettingsOpen(false)}/></div>:importing?<ImportForm run={run} busy={busy||activeOperations.some(o=>!o.project_id)}/>:project?<>
-        <nav className="tabs" aria-label="Workflow">{[['registry','Terminology register'],['review','Replacement review'],['coverage','Documents & coverage'],['history','History & transfer']].map(([key,label])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key)}>{label}</button>)}</nav>
-        <div className="content">{tab==='registry'?<Registry project={project} run={run} busy={projectBusy} onReview={cid=>{setReviewConcept(cid);setTab('review');}}/>:tab==='review'?<Review project={project} run={run} busy={projectBusy} initialConcept={reviewConcept}/>:tab==='coverage'?<Coverage project={project}/>:<History project={project} run={run} busy={projectBusy}/>}</div>
-      </>:<div className="welcome"><h1>Keep terminology consistent across documents.</h1><p>Import a Protocol and an independent SAP as PDF or DOCX. Review the terminology register, approve each proposed change, then export separate Word copies.</p><button className="primary" onClick={()=>setImporting(true)}>Start with your documents</button></div>}
+        <nav className="tabs" aria-label="Workflow">{[['registry','Terminology register'],['review','Replacement review'],['revised','Revised pages'],['coverage','Documents & coverage'],['history','History & transfer']].map(([key,label])=><button key={key} className={tab===key?'active':''} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+        <div className="content">{tab==='registry'?<Registry project={project} run={run} busy={projectBusy} onReview={cid=>{setReviewConcept(cid);setTab('review');}}/>:tab==='review'?<Review project={project} run={run} busy={projectBusy} initialConcept={reviewConcept}/>:tab==='revised'?<RevisedPages project={project}/>:tab==='coverage'?<Coverage project={project}/>:<History project={project} run={run} busy={projectBusy}/>}</div>
+      </>:<div className="welcome"><h1>Keep terminology <em>consistent across documents.</em></h1><p>Import a Protocol and an independent SAP as PDF or DOCX. Review the terminology register, approve each proposed change, then export the PDF with suggested changes, or Word copies with and without tracked changes.</p><button className="primary" onClick={()=>setImporting(true)}>Start with your documents</button></div>}
     </main>
     {deleteId && <ProjectDeleteDialog key={deleteId} projectId={deleteId} onClose={()=>{setDeleteId(null);refresh().catch(e=>setError(e.message));}} onDeleted={deleted}/>}
   </div>;

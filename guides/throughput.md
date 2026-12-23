@@ -7,7 +7,7 @@ Long Protocol/SAP pairs used to run one model request at a time. Every failed ba
 | Setting | Default | Range | Effect |
 |---|---|---|---|
 | Parallel requests | 8 | 1–64 | Maximum requests in flight. RPM/TPM caps still pace them. |
-| Retries per failed batch | 1 | 0–5 | Extra attempts after an ordinary failure. 0 disables retries. |
+| Retries per failed batch | 1 | 0–5 | Extra attempts after an ordinary failure. 0 disables retries. Request interpretation, rename review and the meaning check ask again at most once, and only after an answer in a wrong format or with missing decisions. |
 | Text blocks per discovery batch | 16 | 1–64 | Fewer, larger discovery requests. Also caps ranges per explanation request. |
 | Characters per discovery batch | 20,000 | 1,000–60,000 | Counts block text plus neighbouring context and identifiers. |
 | Spellings per linking group | 16 | 1–40 | Number of merged spellings decided together. |
